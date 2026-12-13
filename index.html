@@ -4963,7 +4963,7 @@ return html`<div className="fu">
     <span style=${{fontSize:24}}>✨</span>
     <div>
       <div style=${{fontSize:16,fontWeight:900,color:"#92400e",marginBottom:3}}>New: OpenStax graphs, Quick Math, Graph Blitz, and Challenge a Teammate</div>
-      <div style=${{fontSize:15,color:"#a16207",lineHeight:1.45}}>OpenStax Graph Recognition has 256 questions on textbook graphs, organized by chapter in Topic Drill. Quick Math drills equilibrium, MR, MC, and profit problems against the clock. Graph Blitz gives you 5 seconds to name each graph. Challenge a Teammate sends the same 10 questions to a friend so you can compare scores. All three are in the tiles below.</div>
+      <div style=${{fontSize:15,color:"#a16207",lineHeight:1.45}}>OpenStax Graph Recognition has 256 questions on textbook graphs, organized by chapter in Topic Drill. Quick Math drills equilibrium, MR, MC, and profit problems against the clock. Graph Blitz has you name each graph against a timer you choose. Challenge a Teammate sends the same 10 questions to a friend so you can compare scores. All three are in the tiles below.</div>
     </div>
   </div>
   <section className="section-card">
@@ -4975,7 +4975,7 @@ return html`<div className="fu">
       ${tile("🧭","Topic Drill",recommendation&&activeStudent?("Recommended for "+activeStudent+": "+recommendation.topic+". Pick it below or choose another focused area."):"Pick a subject, then drill one focused area at a time, such as Elasticity, GDP, Policy, Management, or Quantitative methods.",recommendation&&activeStudent?("Start with "+recommendation.topic):"Best place to start",()=>setTab("topics"),"#0891b2")}
       ${tile("🎯","Missed Questions","Practice only the questions you have answered incorrectly. A question clears after you correct it.","Your personal review pile",()=>setTab("missed"),"#dc2626")}
       ${tile("🧮","Quick Math","Equilibrium, MR, MC, MR = MC, P = MC, costs and profit. New numbers every round, with worked steps.","10 problems a round",()=>setTab("quickmath"),"#d97706")}
-      ${tile("📈","Graph Blitz","Name the graph before the clock runs out. 15 graphs, 5 seconds each. Chase your best streak.","Team best scores",()=>setTab("blitz"),"#7c3aed")}
+      ${tile("📈","Graph Blitz","Name the graph before the clock runs out. 15 graphs. Pick your time per graph and chase your best streak.","Team best scores",()=>setTab("blitz"),"#7c3aed")}
       ${tile("⚔️","Challenge a Teammate","Send a teammate the same 10 questions. You both play on your own time, and the higher score wins.","Head to head",()=>setTab("challenge"),"#be123c")}
     </div>
     <details style=${{marginTop:18,border:"1px solid #e2e8f0",borderRadius:16,background:"#f8fafc",padding:"4px 16px 16px"}}>
@@ -5545,29 +5545,31 @@ function GraphBlitz({players,initialPlayer}){
 const[pl,setPl]=useState(initialPlayer||"");const[grp,setGrp]=useState("all");
 const[ph,setPh]=useState("sel");const[set,setSet]=useState([]);const[ix,setIx]=useState(0);
 const[pick,setPick]=useState(null);const[score,setScore]=useState(0);const[streak,setStreak]=useState(0);const[bestStreak,setBestStreak]=useState(0);
-const[tm,setTm]=useState(0);const[bests,setBests]=useState({});const[newBest,setNewBest]=useState(false);
-const ROUND=15,SECS=5;const lock=useRef(-1);const adv=useRef(null);
+const[tm,setTm]=useState(0);const[SECS,setSecs]=useState(10);const[bests,setBests]=useState({});const[newBest,setNewBest]=useState(false);
+const ROUND=15;const lock=useRef(-1);const adv=useRef(null);
 useEffect(()=>()=>clearTimeout(adv.current),[]);
 useEffect(()=>{const r=db.ref("blitzBest");const h=s=>setBests(s.val()||{});r.on("value",h);return()=>r.off("value",h)},[]);
 const pool=BLITZ_GRAPHS.filter(g=>grp==="all"||g.group===grp);
 const start=()=>{if(!pl)return;const order=[...pool].sort(()=>Math.random()-.5).slice(0,Math.min(ROUND,pool.length));
 setSet(order.map(g=>{const others=pool.filter(x=>x!==g).sort(()=>Math.random()-.5).slice(0,3);return {...g,opts:[g,...others].sort(()=>Math.random()-.5).map(x=>x.name)}}));
 lock.current=-1;clearTimeout(adv.current);setTm(SECS);setIx(0);setPick(null);setScore(0);setStreak(0);setBestStreak(0);setNewBest(false);setPh("play")};
-useEffect(()=>{if(ph!=="play"||pick!==null)return;if(tm<=0){answer("(time)");return}const t=setTimeout(()=>setTm(x=>x-1),1e3);return()=>clearTimeout(t)},[ph,pick,tm]);
+useEffect(()=>{if(ph!=="play"||pick!==null||!SECS)return;if(tm<=0){answer("(time)");return}const t=setTimeout(()=>setTm(x=>x-1),1e3);return()=>clearTimeout(t)},[ph,pick,tm]);
 const cur=set[ix];
 const answer=name=>{if(pick!==null||!cur||lock.current===ix)return;lock.current=ix;setPick(name);if(name===cur.name){setScore(s=>s+1);setStreak(s=>{const n=s+1;setBestStreak(b=>Math.max(b,n));return n})}else setStreak(0);
 clearTimeout(adv.current);adv.current=setTimeout(()=>{if(ix+1>=set.length)finish(name===cur.name);else{setTm(SECS);setIx(ix+1);setPick(null)}},900)};
 const finish=lastOk=>{setPh("done")};
-useEffect(()=>{if(ph!=="done"||!pl)return;const prev=bests[pl];if(!prev||score>prev.score||(score===prev.score&&bestStreak>(prev.streak||0))){setNewBest(true);db.ref("blitzBest/"+pl).set({score,streak:bestStreak,of:set.length,ts:Date.now()}).catch(e=>console.error(e))}},[ph]);
-const board=Object.entries(bests).filter(([p])=>players.includes(p)).sort((a,b)=>b[1].score-a[1].score||(b[1].streak||0)-(a[1].streak||0)).slice(0,5);
+useEffect(()=>{if(ph!=="done"||!pl||!SECS)return;const prev=bests[pl];const ps=prev&&(prev.secs||5);if(!prev||score>prev.score||(score===prev.score&&(SECS<ps||(SECS===ps&&bestStreak>(prev.streak||0))))){setNewBest(true);db.ref("blitzBest/"+pl).set({score,streak:bestStreak,of:set.length,secs:SECS,ts:Date.now()}).catch(e=>console.error(e))}},[ph]);
+const board=Object.entries(bests).filter(([p])=>players.includes(p)).sort((a,b)=>b[1].score-a[1].score||(a[1].secs||5)-(b[1].secs||5)||(b[1].streak||0)-(a[1].streak||0)).slice(0,5);
 const boardView=html`<div style=${{background:"#ffffff",border:"1px solid #e2e8f0",borderRadius:12,padding:"12px 16px",marginTop:16}}><div class="m" style=${{fontSize:15,fontWeight:800,color:"#7c3aed",marginBottom:6}}>TEAM BEST SCORES</div>
-${board.length?board.map(([p,b],i)=>html`<div style=${{display:"flex",justifyContent:"space-between",padding:"6px 0",fontSize:16,borderTop:i?"1px solid #f1f5f9":"none"}}><span>${i+1}. ${p}</span><span style=${{fontWeight:800}}>${b.score}/${b.of||ROUND} · best streak ${b.streak||0}</span></div>`):html`<p style=${{fontSize:15,color:"#64748b",margin:0}}>No scores yet. Set the first one.</p>`}</div>`;
+${board.length?board.map(([p,b],i)=>html`<div style=${{display:"flex",justifyContent:"space-between",padding:"6px 0",fontSize:16,borderTop:i?"1px solid #f1f5f9":"none"}}><span>${i+1}. ${p}</span><span style=${{fontWeight:800}}>${b.score}/${b.of||ROUND} · ${b.secs||5}s · streak ${b.streak||0}</span></div>`):html`<p style=${{fontSize:15,color:"#64748b",margin:0}}>No scores yet. Set the first one.</p>`}</div>`;
 if(ph==="sel")return html`<div class="fu">
 <h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:6}}>📈 Graph Blitz</h2>
-<p style=${{fontSize:16,color:"#64748b",marginBottom:16}}>${ROUND} graphs, ${SECS} seconds each. Name the graph before the clock runs out. Build a streak.</p>
+<p style=${{fontSize:16,color:"#64748b",marginBottom:16}}>${ROUND} graphs. Name each graph before the clock runs out. Start slow and drop the time as you learn them. Team best scores count timed rounds only.</p>
 ${!initialPlayer&&html`<label class="m" style=${{fontSize:16,fontWeight:700,color:"#2563eb",display:"block",marginBottom:6}}>WHO ARE YOU?</label>
 <div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6,marginBottom:18}}>${players.map(p=>html`<button onClick=${()=>setPl(p)} style=${{padding:12,borderRadius:8,fontSize:16,fontWeight:pl===p?700:500,background:pl===p?"#2563eb":"#ffffff",border:"2px solid "+(pl===p?"#2563eb":"#e2e8f0"),color:pl===p?"#ffffff":"#1a202c"}}>${p}</button>`)}</div>`}
 <div style=${{display:"flex",gap:8,marginBottom:18}}>${[["all","Micro + macro"],["micro","Micro"],["macro","Macro"]].map(([k,l])=>html`<button onClick=${()=>setGrp(k)} style=${{flex:1,padding:12,borderRadius:10,fontSize:16,fontWeight:700,border:"2px solid "+(grp===k?"#7c3aed":"#e2e8f0"),background:grp===k?"#ede9fe":"#ffffff",color:grp===k?"#5b21b6":"#475569"}}>${l}</button>`)}</div>
+<label class="m" style=${{fontSize:16,fontWeight:700,color:"#7c3aed",display:"block",marginBottom:6}}>TIME PER GRAPH</label>
+<div style=${{display:"flex",gap:8,marginBottom:18}}>${[[0,"No timer"],[15,"15 sec"],[10,"10 sec"],[5,"5 sec"]].map(([k,l])=>html`<button onClick=${()=>setSecs(k)} style=${{flex:1,padding:12,borderRadius:10,fontSize:16,fontWeight:700,border:"2px solid "+(SECS===k?"#7c3aed":"#e2e8f0"),background:SECS===k?"#ede9fe":"#ffffff",color:SECS===k?"#5b21b6":"#475569"}}>${l}</button>`)}</div>
 <button onClick=${start} disabled=${!pl} style=${{width:"100%",padding:16,borderRadius:10,fontSize:18,fontWeight:800,background:pl?"#7c3aed":"#e2e8f0",color:pl?"#ffffff":"#64748b"}}>Start Graph Blitz</button>
 ${boardView}</div>`;
 if(ph==="done")return html`<div class="fu" style=${{maxWidth:500,margin:"0 auto",textAlign:"center"}}>
@@ -5579,7 +5581,7 @@ ${newBest&&html`<p style=${{fontSize:17,fontWeight:800,color:"#16a34a"}}>New per
 ${boardView}</div>`;
 return html`<div class="fu">
 <div style=${{display:"flex",justifyContent:"space-between",marginBottom:8}}><span class="m" style=${{fontSize:17,color:"#64748b"}}>${ix+1}/${set.length}</span><span class="m" style=${{fontSize:17,fontWeight:800,color:"#7c3aed"}}>🔥 ${streak} · ${score} right</span></div>
-<div style=${{display:"flex",gap:10,alignItems:"center",marginBottom:10}}><div style=${{flex:1,height:6,background:"#ede9fe",borderRadius:3}}><div style=${{width:(pick!==null?0:tm/SECS*100)+"%",height:"100%",background:tm<=2?"#ef4444":"#7c3aed",borderRadius:3,transition:"width 1s linear"}}/></div><span class="m" style=${{fontSize:20,fontWeight:800,color:tm<=2?"#ef4444":"#7c3aed"}}>${tm}s</span></div>
+${SECS>0&&html`<div style=${{display:"flex",gap:10,alignItems:"center",marginBottom:10}}><div style=${{flex:1,height:6,background:"#ede9fe",borderRadius:3}}><div style=${{width:(pick!==null?0:tm/SECS*100)+"%",height:"100%",background:tm<=2?"#ef4444":"#7c3aed",borderRadius:3,transition:"width 1s linear"}}/></div><span class="m" style=${{fontSize:20,fontWeight:800,color:tm<=2?"#ef4444":"#7c3aed"}}>${tm}s</span></div>`}
 <div style=${{background:"#ffffff",border:"1px solid #e2e8f0",borderRadius:12,padding:8,marginBottom:12,textAlign:"center"}}><img src=${cur.img} alt="Graph to identify" style=${{maxWidth:"100%",maxHeight:"42vh",objectFit:"contain"}}/></div>
 <div style=${{display:"grid",gap:8}}>${cur.opts.map(o=>{const done=pick!==null,isAns=o===cur.name,isPick=o===pick;
 let bg="#ffffff",bd="#e2e8f0",col="#1a202c";if(done){if(isAns){bg="#dcfce7";bd="#16a34a";col="#166534"}else if(isPick){bg="#fee2e2";bd="#ef4444";col="#991b1b"}else{col="#94a3b8"}}
