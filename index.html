@@ -4827,11 +4827,14 @@ ${alumniLoadError&&html`<p role="alert" className="section-card" style=${{color:
 ${!rosterReady&&!alumniLoadError&&html`<p role="status" style=${{color:"#64748b"}}>Loading active roster and alumni status…</p>`}
 ${tab==="today"&&html`<${Today} players=${activePlayers} hist=${hist} flash=${flash} setTab=${setTab} named=${named} allQs=${allQs} activeStudent=${activeStudent} setActiveStudent=${setActiveStudent} recommendation=${recommendation} topicCompleted=${!!topicCompleted[activeStudent]}/>`}
 ${tab==="practice"&&html`<${PracticeHome} trainQs=${trainQs} assessQs=${assessQs} named=${named} flash=${flash} setTab=${setTab} activeStudent=${activeStudent} recommendation=${recommendation}/>`}
-${["train","flash","assess","topics"].includes(tab)&&html`<button onClick=${()=>setTab("practice")} className="secondary-btn" style=${{marginBottom:12}}>← Practice menu</button>`}
+${["train","flash","assess","topics","quickmath","blitz","challenge"].includes(tab)&&html`<button onClick=${()=>setTab("practice")} className="secondary-btn" style=${{marginBottom:12}}>← Practice menu</button>`}
 ${tab==="train"&&html`<${Train} qs=${trainQs} players=${activePlayers} addH=${addH} addBug=${addBug} initialPlayer=${activeStudent}/>`}
 ${tab==="flash"&&html`<${Flash} qs=${[...trainQs,...assessQs]} prog=${flash} setProg=${setFlash} addBug=${addBug}/>`}
 ${tab==="assess"&&html`<${Assess} qs=${assessQs} players=${activePlayers} addH=${addH} named=${named} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
 ${tab==="topics"&&html`<${TopicDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
+${tab==="quickmath"&&html`<${QuickMath} players=${activePlayers} addH=${addH} initialPlayer=${activeStudent}/>`}
+${tab==="blitz"&&html`<${GraphBlitz} players=${activePlayers} initialPlayer=${activeStudent}/>`}
+${tab==="challenge"&&html`<${Challenges} players=${activePlayers} allQs=${allQs} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
 ${tab==="missed"&&html`<${MissedDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} addH=${addH} addFlash=${addFlash} addBug=${addBug} onBack=${()=>setTab("practice")} initialPlayer=${activeStudent}/>`}
 ${tab==="facts"&&html`<${FactCards}/>`}
 ${tab==="jeopardy"&&html`<${JeopardyBoard} qs=${allQs} players=${activePlayers} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
@@ -4971,6 +4974,9 @@ return html`<div className="fu">
     <div className="practice-grid">
       ${tile("🧭","Topic Drill",recommendation&&activeStudent?("Recommended for "+activeStudent+": "+recommendation.topic+". Pick it below or choose another focused area."):"Pick a subject, then drill one focused area at a time, such as Elasticity, GDP, Policy, Management, or Quantitative methods.",recommendation&&activeStudent?("Start with "+recommendation.topic):"Best place to start",()=>setTab("topics"),"#0891b2")}
       ${tile("🎯","Missed Questions","Practice only the questions you have answered incorrectly. A question clears after you correct it.","Your personal review pile",()=>setTab("missed"),"#dc2626")}
+      ${tile("🧮","Quick Math","Equilibrium, MR, MC, MR = MC, P = MC, costs and profit. New numbers every round, with worked steps.","10 problems a round",()=>setTab("quickmath"),"#d97706")}
+      ${tile("📈","Graph Blitz","Name the graph before the clock runs out. 15 graphs, 5 seconds each. Chase your best streak.","Team best scores",()=>setTab("blitz"),"#7c3aed")}
+      ${tile("⚔️","Challenge a Teammate","Send a teammate the same 10 questions. You both play on your own time, and the higher score wins.","Head to head",()=>setTab("challenge"),"#be123c")}
     </div>
     <details style=${{marginTop:18,border:"1px solid #e2e8f0",borderRadius:16,background:"#f8fafc",padding:"4px 16px 16px"}}>
       <summary style=${{padding:"13px 0",cursor:"pointer",fontSize:15,fontWeight:900,color:"#475569"}}>More practice modes</summary>
@@ -5375,6 +5381,282 @@ ${fb?html`<button onClick=${next} style=${{width:"100%",padding:16,borderRadius:
 <button onClick=${submit} disabled=${cur.type==="mc"?!mc:!typed.trim()} style=${{flex:1,padding:14,borderRadius:10,fontSize:18,fontWeight:800,background:(cur.type==="mc"?mc:typed.trim())?"#2563eb":"#e2e8f0",color:(cur.type==="mc"?mc:typed.trim())?"#060a12":"#64748b"}}>SUBMIT →</button></div>`}
 <button onClick=${finishNow} style=${{marginTop:12,width:"100%",padding:12,borderRadius:10,fontSize:15,fontWeight:700,background:"#f8fafc",color:"#475569",border:"1px solid #cbd5e1"}}>⏸ Finish for now & see summary</button>
 <${ReportBug} q=${cur} addBug=${addBug} who=${pl}/>
+</div>`;
+}
+
+// ═══ QUICK MATH ═══
+// Generated calculation problems: new numbers every time, checked numerically.
+// Each answer is logged to hist like any other question (cat Quantitative,
+// topic "Quick Math", mode "quickmath", qid qm_<type>).
+const qmRi=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const qmPick=a=>a[Math.floor(Math.random()*a.length)];
+const qmN=x=>{const r=Math.round(x*100)/100;return Number.isInteger(r)?String(r):String(r)};
+const qmMoney=x=>(x<0?"−$":"$")+Math.abs(Math.round(x*100)/100).toLocaleString();
+const qmLin=(c,d,v)=>c===0?`${qmN(d)}${v}`:c>0?`${c} + ${qmN(d)}${v}`:`${qmN(d)}${v} − ${-c}`;
+const QM_TOPICS=[
+  {id:"eq",label:"Equilibrium P and Q",pts:15},
+  {id:"mr",label:"MR from demand",pts:10},
+  {id:"mc",label:"MC from TC",pts:10},
+  {id:"mono",label:"Monopoly: MR = MC",pts:20},
+  {id:"comp",label:"Competitive firm: P = MC",pts:15},
+  {id:"cost",label:"TC, ATC, AFC",pts:10},
+  {id:"profit",label:"Profit",pts:10},
+  {id:"ceiling",label:"Price ceiling shortage",pts:15},
+];
+const qmTidy=s=>s.replace(/(^|[^0-9.])1(Q|P)/g,"$1$2");
+const qmGen=type=>{const p=qmGen0(type);return {...p,q:qmTidy(p.q),steps:qmTidy(p.steps)}};
+const qmGen0=type=>{
+  const t=QM_TOPICS.find(x=>x.id===type);const base={type,label:t.label,pts:t.pts};
+  if(type==="eq"){const P=qmRi(3,20),b=qmRi(1,6),d=qmRi(1,6),Q=qmRi(Math.max(10,d*P-60),90),a=Q+b*P,c=Q-d*P;
+    return {...base,q:`Qd = ${a} − ${b}P and Qs = ${qmLin(c,d,"P")}. Find the equilibrium price and quantity.`,
+      fields:[{label:"P* =",ans:P},{label:"Q* =",ans:Q}],
+      steps:`Set Qd = Qs: ${a} − ${b}P = ${qmLin(c,d,"P")} → ${a-c} = ${b+d}P → P* = ${P}. Then Q* = ${a} − ${b}(${P}) = ${Q}.`};}
+  if(type==="mr"){const a=qmRi(2,20)*10,b=qmPick([0.5,1,2,3,4,5]);
+    return {...base,q:`Inverse demand is P = ${a} − ${qmN(b)}Q. Write marginal revenue as MR = ___ − ___Q.`,
+      fields:[{label:"Intercept",ans:a},{label:"Slope on Q",ans:2*b}],
+      steps:`For linear demand, MR has the same intercept and twice the slope: MR = ${a} − ${qmN(2*b)}Q.`};}
+  if(type==="mc"){const F=qmRi(1,10)*50,v=qmRi(2,20),w=qmPick([0.5,1,2,3]),Q=qmRi(2,15),MC=v+2*w*Q;
+    return {...base,q:`TC = ${F} + ${v}Q + ${qmN(w)}Q². What is marginal cost at Q = ${Q}?`,
+      fields:[{label:"MC =",ans:MC}],
+      steps:`MC is the derivative of TC: MC = ${v} + ${qmN(2*w)}Q = ${v} + ${qmN(2*w)}(${Q}) = ${qmN(MC)}. Fixed cost (${F}) drops out.`};}
+  if(type==="mono"){const b=qmPick([0.5,1,2,3]),c=qmRi(5,30),Q=qmRi(5,30),a=c+2*b*Q,P=a-b*Q;
+    return {...base,q:`A monopolist faces P = ${qmN(a)} − ${qmN(b)}Q and has constant MC = ${c}. Find the profit-maximizing quantity and price.`,
+      fields:[{label:"Q =",ans:Q},{label:"P =",ans:P}],
+      steps:`MR = ${qmN(a)} − ${qmN(2*b)}Q. Set MR = MC: ${qmN(a)} − ${qmN(2*b)}Q = ${c} → Q = ${Q}. Price comes from demand: P = ${qmN(a)} − ${qmN(b)}(${Q}) = ${qmN(P)}.`};}
+  if(type==="comp"){const w=qmPick([0.5,1,2]),v=qmRi(2,20),Q=qmRi(5,30),P=v+2*w*Q,F=qmRi(5,30)*10;
+    return {...base,q:`A perfectly competitive firm sells at P = ${qmN(P)}. Its TC = ${F} + ${v}Q + ${qmN(w)}Q². How many units maximize profit?`,
+      fields:[{label:"Q =",ans:Q}],
+      steps:`Set P = MC. MC = ${v} + ${qmN(2*w)}Q, so ${qmN(P)} = ${v} + ${qmN(2*w)}Q → Q = ${Q}.`};}
+  if(type==="cost"){const k=qmRi(1,4),Q=qmRi(2,20);
+    if(k===1){const ATC=qmRi(5,60),TC=ATC*Q;return {...base,q:`ATC is $${ATC} at Q = ${Q}. What is total cost?`,fields:[{label:"TC = $",ans:TC}],steps:`TC = ATC × Q = ${ATC} × ${Q} = ${TC}.`};}
+    if(k===2){const ATC=qmRi(5,50),TC=ATC*Q;return {...base,q:`Total cost is $${TC} at Q = ${Q}. What is average total cost?`,fields:[{label:"ATC = $",ans:ATC}],steps:`ATC = TC ÷ Q = ${TC} ÷ ${Q} = ${ATC}.`};}
+    if(k===3){const AFC=qmRi(2,40),F=AFC*Q;return {...base,q:`Fixed cost is $${F}. What is average fixed cost at Q = ${Q}?`,fields:[{label:"AFC = $",ans:AFC}],steps:`AFC = FC ÷ Q = ${F} ÷ ${Q} = ${AFC}.`};}
+    const AVC=qmRi(5,40),AFC=qmRi(2,30),F=AFC*Q;return {...base,q:`At Q = ${Q}, AVC is $${AVC} and fixed cost is $${F}. What is ATC?`,fields:[{label:"ATC = $",ans:AVC+AFC}],steps:`AFC = ${F} ÷ ${Q} = ${AFC}. ATC = AVC + AFC = ${AVC} + ${AFC} = ${AVC+AFC}.`};}
+  if(type==="profit"){const P=qmRi(10,80),ATC=qmRi(Math.max(5,P-30),P+15),Q=qmRi(5,50),pr=(P-ATC)*Q;
+    return {...base,q:`A firm sells ${Q} units at P = $${P}. ATC at that output is $${ATC}. What is economic profit? Use a minus sign for a loss.`,
+      fields:[{label:"Profit = $",ans:pr}],
+      steps:`Profit = (P − ATC) × Q = (${P} − ${ATC}) × ${Q} = ${qmMoney(pr)}.`};}
+  if(type==="ceiling"){const P=qmRi(6,20),b=qmRi(1,6),d=qmRi(1,6),Q=qmRi(Math.max(20,d*P),90),a=Q+b*P,c=Q-d*P,k=qmRi(1,Math.min(5,P-2)),Pc=P-k,Qd=a-b*Pc,Qs=c+d*Pc;
+    return {...base,q:`Qd = ${a} − ${b}P and Qs = ${qmLin(c,d,"P")}. A price ceiling is set at $${Pc}. How large is the shortage?`,
+      fields:[{label:"Shortage =",ans:Qd-Qs}],
+      steps:`At P = ${Pc}: Qd = ${a} − ${b}(${Pc}) = ${Qd} and Qs = ${qmLin(c,d,"P").replace("P","("+Pc+")")} = ${Qs}. Shortage = ${Qd} − ${Qs} = ${Qd-Qs}.`};}
+};
+const qmNum=s=>{const v=parseFloat(String(s||"").replace(/[−–—]/g,"-").replace(/[$,\s]/g,""));return isNaN(v)?null:v};
+const qmOk=(u,a)=>u!==null&&Math.abs(u-a)<=Math.max(0.01,Math.abs(a)*0.001);
+function QuickMath({players,addH,initialPlayer}){
+const[pl,setPl]=useState(initialPlayer||"");
+const[sel,setSel]=useState(()=>QM_TOPICS.map(t=>t.id));
+const[ph,setPh]=useState("sel");const[set,setSet]=useState([]);const[ix,setIx]=useState(0);
+const[vals,setVals]=useState([]);const[fb,setFb]=useState(null);const[log,setLog]=useState([]);
+const[tm,setTm]=useState(0);const t0=useRef(0);const ROUND=10,LIMIT=45;
+const start=()=>{if(!pl||!sel.length)return;const s=Array.from({length:ROUND},()=>qmGen(qmPick(sel)));setSet(s);setIx(0);setTm(LIMIT);setVals(s[0].fields.map(()=>""));setFb(null);setLog([]);t0.current=Date.now();setPh("play")};
+useEffect(()=>{if(ph!=="play"||fb)return;if(tm<=0){check(true);return}const t=setTimeout(()=>setTm(x=>x-1),1e3);return()=>clearTimeout(t)},[ph,fb,tm]);
+const cur=set[ix];
+const check=(timeout)=>{if(fb||!cur)return;const res=cur.fields.map((f,i)=>qmOk(qmNum(vals[i]),f.ans));const ok=res.every(Boolean)&&!timeout;const secs=Math.round((Date.now()-t0.current)/100)/10;
+setFb({ok,res,secs,timeout:!!timeout});setLog(l=>[...l,{label:cur.label,ok,secs,pts:cur.pts}]);
+addH({player:pl,qid:"qm_"+cur.type,q:cur.q,cat:"Quantitative",topic:"Quick Math",pts:ok?cur.pts:0,correct:ok,mode:"quickmath"});};
+const next=()=>{if(ix+1>=set.length){setPh("done");return}const n=set[ix+1];setTm(LIMIT);t0.current=Date.now();setIx(ix+1);setVals(n.fields.map(()=>""));setFb(null)};
+const toggle=id=>setSel(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);
+const chip=(on,label,fn)=>html`<button onClick=${fn} style=${{padding:"10px 14px",borderRadius:20,fontSize:15,fontWeight:700,border:"2px solid "+(on?"#d97706":"#e2e8f0"),background:on?"#fef3c7":"#ffffff",color:on?"#92400e":"#475569"}}>${label}</button>`;
+if(ph==="sel")return html`<div class="fu">
+<h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:6}}>🧮 Quick Math</h2>
+<p style=${{fontSize:16,color:"#64748b",marginBottom:16}}>${ROUND} calculation problems with new numbers every round. Work them fast: you have ${LIMIT} seconds each. Every problem shows the worked steps after you answer.</p>
+${!initialPlayer&&html`<label class="m" style=${{fontSize:16,fontWeight:700,color:"#2563eb",display:"block",marginBottom:6}}>WHO ARE YOU?</label>
+<div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6,marginBottom:18}}>${players.map(p=>html`<button onClick=${()=>setPl(p)} style=${{padding:12,borderRadius:8,fontSize:16,fontWeight:pl===p?700:500,background:pl===p?"#2563eb":"#ffffff",border:"2px solid "+(pl===p?"#2563eb":"#e2e8f0"),color:pl===p?"#ffffff":"#1a202c"}}>${p}</button>`)}</div>`}
+<label class="m" style=${{fontSize:16,fontWeight:700,color:"#d97706",display:"block",marginBottom:8}}>PROBLEM TYPES</label>
+<div style=${{display:"flex",flexWrap:"wrap",gap:8,marginBottom:18}}>${chip(sel.length===QM_TOPICS.length,"All types",()=>setSel(sel.length===QM_TOPICS.length?[]:QM_TOPICS.map(t=>t.id)))}${QM_TOPICS.map(t=>chip(sel.includes(t.id),t.label,()=>toggle(t.id)))}</div>
+<button onClick=${start} disabled=${!pl||!sel.length} className="primary-cta" style=${{width:"100%",padding:16,borderRadius:10,fontSize:18,fontWeight:800,background:pl&&sel.length?"#d97706":"#e2e8f0",color:pl&&sel.length?"#ffffff":"#64748b"}}>Start Quick Math</button>
+</div>`;
+if(ph==="done"){const c=log.filter(x=>x.ok).length,pts=log.filter(x=>x.ok).reduce((s,x)=>s+x.pts,0),okT=log.filter(x=>x.ok),avg=okT.length?Math.round(okT.reduce((s,x)=>s+x.secs,0)/okT.length*10)/10:null;
+return html`<div class="fu" style=${{maxWidth:500,margin:"0 auto",textAlign:"center"}}>
+<div style=${{fontSize:52}}>${c>=8?"🔥":c>=5?"💪":"📚"}</div><h2 class="m" style=${{fontSize:20,fontWeight:800,color:"#d97706"}}>Quick Math done</h2><p>${pl}</p>
+<div style=${{display:"flex",justifyContent:"center",gap:22,margin:"14px 0"}}>
+<div><div class="m" style=${{fontSize:28,fontWeight:800,color:"#10b981"}}>${c}/${log.length}</div><div style=${{fontSize:15,color:"#64748b"}}>correct</div></div>
+<div><div class="m" style=${{fontSize:28,fontWeight:800,color:"#2563eb"}}>${pts}</div><div style=${{fontSize:15,color:"#64748b"}}>pts</div></div>
+<div><div class="m" style=${{fontSize:28,fontWeight:800,color:"#d97706"}}>${avg===null?"–":avg+"s"}</div><div style=${{fontSize:15,color:"#64748b"}}>avg time when right</div></div></div>
+<div style=${{textAlign:"left",margin:"10px 0 16px"}}>${log.map(x=>html`<div style=${{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid #e2e8f0",fontSize:16}}><span>${x.label}</span><span style=${{fontWeight:800,color:x.ok?"#10b981":"#ef4444"}}>${x.ok?"✓ "+x.secs+"s":"✗"}</span></div>`)}</div>
+<button onClick=${start} style=${{width:"100%",padding:14,borderRadius:10,fontSize:18,fontWeight:800,background:"#d97706",color:"#ffffff",marginBottom:8}}>Another round</button>
+<button onClick=${()=>setPh("sel")} className="secondary-btn" style=${{width:"100%"}}>Change problem types</button></div>`}
+return html`<div class="fu">
+<div style=${{display:"flex",justifyContent:"space-between",marginBottom:8}}><span class="m" style=${{fontSize:17,color:"#64748b"}}>Problem ${ix+1}/${set.length}</span><span class="m" style=${{fontSize:17,fontWeight:700,color:"#10b981"}}>${log.filter(x=>x.ok).length} correct</span></div>
+<div style=${{display:"flex",gap:10,alignItems:"center",marginBottom:12}}><div style=${{flex:1,height:5,background:"#fde68a",borderRadius:3}}><div style=${{width:(fb?100:tm/LIMIT*100)+"%",height:"100%",background:fb?(fb.ok?"#10b981":"#ef4444"):(tm<=10?"#ef4444":"#d97706"),borderRadius:3,transition:"width 1s linear"}}/></div>
+<span class="m" style=${{fontSize:20,fontWeight:800,color:fb?(fb.ok?"#10b981":"#ef4444"):(tm<=10?"#ef4444":"#d97706")}}>${fb?(fb.ok?"✓":"✗"):tm+"s"}</span></div>
+<div style=${{background:"#fffbeb",borderRadius:14,padding:22,border:"1px solid #fde68a",marginBottom:14}}>
+<span style=${{background:"#d9770620",color:"#92400e",padding:"3px 10px",borderRadius:16,fontSize:15,fontWeight:700}}>${cur.label} · ${cur.pts} pts</span>
+<p style=${{fontSize:19,lineHeight:1.55,fontWeight:700,margin:"12px 0 16px"}}>${cur.q}</p>
+<div style=${{display:"grid",gridTemplateColumns:cur.fields.length>1?"1fr 1fr":"1fr",gap:10}}>${cur.fields.map((f,i)=>html`<label style=${{display:"block"}}><span style=${{fontSize:15,fontWeight:700,color:"#475569"}}>${f.label}</span>
+<input inputmode="decimal" value=${vals[i]||""} disabled=${!!fb} autoFocus=${i===0} onInput=${e=>{const v=[...vals];v[i]=e.target.value;setVals(v)}} onKeyDown=${e=>e.key==="Enter"&&!fb&&vals.every(x=>String(x).trim())&&check(false)} className="inp" style=${{fontSize:18,width:"100%",marginTop:4,borderColor:fb?(fb.res[i]?"#10b981":"#ef4444"):undefined}}/>
+${fb&&!fb.res[i]&&html`<span style=${{fontSize:15,color:"#166534",fontWeight:700}}>Answer: ${qmN(f.ans)}</span>`}</label>`)}</div>
+${fb&&html`<div style=${{marginTop:14,paddingTop:12,borderTop:"1px solid #fde68a"}}><div style=${{fontSize:18,fontWeight:800,color:fb.ok?"#10b981":"#ef4444",marginBottom:6}}>${fb.ok?"Correct in "+fb.secs+" seconds":fb.timeout?"Time ran out":"Not quite"}</div>
+<p style=${{fontSize:16,lineHeight:1.5,color:"#334155",background:"#ffffff",border:"1px solid #e2e8f0",borderRadius:8,padding:"10px 12px"}}><b style=${{color:"#d97706"}}>Steps: </b>${cur.steps}</p></div>`}
+</div>
+${fb?html`<button onClick=${next} style=${{width:"100%",padding:16,borderRadius:10,fontSize:18,fontWeight:800,background:"#d97706",color:"#ffffff"}}>${ix+1>=set.length?"See results →":"Next problem →"}</button>`
+:html`<button onClick=${()=>check(false)} disabled=${!vals.every(x=>String(x).trim())} style=${{width:"100%",padding:16,borderRadius:10,fontSize:18,fontWeight:800,background:vals.every(x=>String(x).trim())?"#d97706":"#e2e8f0",color:vals.every(x=>String(x).trim())?"#ffffff":"#64748b"}}>CHECK →</button>`}
+</div>`;
+}
+
+// ═══ GRAPH BLITZ ═══
+// Name-that-graph rounds: a figure appears and the player picks its name from four
+// choices before the clock runs out. Best scores are kept in Firebase blitzBest/<player>.
+const BLITZ_GRAPHS=[
+  ["CNX_Econ2e_C01_002.jpg","Circular flow diagram","micro"],
+  ["CNX_Econ3e_C02_010.jpg","Production possibilities frontier","micro"],
+  ["CNX_Econ3e_C02_001.jpg","Budget constraint","micro"],
+  ["CNX_Econ3e_C02_016.jpg","Comparative advantage (two countries' PPFs)","micro"],
+  ["CNX_Econ3e_C03_003.jpg","Market equilibrium (supply and demand)","micro"],
+  ["CNX_Econ3e_C03_030.jpg","Demand and supply both decrease","micro"],
+  ["CNX_Econ3e_C03_012.jpg","Price ceiling causing a shortage","micro"],
+  ["CNX_Econ3e_C03_013.jpg","Price floor causing a surplus","micro"],
+  ["CNX_Econ3e_C03_015.jpg","Consumer and producer surplus","micro"],
+  ["CNX_Econ3e_C03_028.jpg","Deadweight loss from price controls","micro"],
+  ["CNX_Econ3e_C04_004.jpg","Minimum wage in the labor market","micro"],
+  ["CNX_Econ3e_C05_006.jpg","Perfectly elastic curves","micro"],
+  ["CNX_Econ3e_C05_008.jpg","Perfectly inelastic curves","micro"],
+  ["CNX_Econ_C05_016.jpg","Unit elastic demand","micro"],
+  ["CNX_Econ3e_C05_025.jpg","Tax incidence","micro"],
+  ["CNX_Econ3e_C06_002.jpg","Income change shifts the budget constraint","micro"],
+  ["CNX_Econ3e_C07_003.jpg","Short-run cost curves (MC, ATC, AVC)","micro"],
+  ["CNX_Econ3e_C07_005.jpg","Long-run average cost and economies of scale","micro"],
+  ["CNX_Econ3e_C08_014.jpg","Competitive firm: profit, break-even, loss","micro"],
+  ["CNX_Econ3e_C08_008.jpg","Break-even and shutdown points","micro"],
+  ["CNX_Econ3e_C08_013.jpg","Long-run adjustment in perfect competition","micro"],
+  ["CNX_Econ3e_C09_001.jpg","Natural monopoly","micro"],
+  ["CNX_Econ3e_C09_007.jpg","Monopoly profit maximization","micro"],
+  ["CNX_Econ3e_C09_009.jpg","Monopoly marginal revenue below demand","micro"],
+  ["CNX_Econ3e_C10_004.jpg","Monopolistic competition","micro"],
+  ["CNX_Econ3e_C10_007.jpg","Kinked demand curve (oligopoly)","micro"],
+  ["CNX_Econ3e_C14_023.jpg","Monopsony labor market","micro"],
+  ["CNX_Econ3e_C14_004.jpg","Lorenz curve","micro"],
+  ["CNX_Econ3e_C34_002.jpg","Imports under free trade","micro"],
+  ["CNX_Econ3e_C34_003.jpg","Gains from trade for exporter and importer","micro"],
+  ["CNX_Econ3e_C19_012.jpg","GDP by spending component","macro"],
+  ["CNX_Econ3e_C24_016.jpg","Aggregate demand and aggregate supply","macro"],
+  ["CNX_Econ3e_C24_003.jpg","Recessionary gap (output below potential GDP)","macro"],
+  ["CNX_Econ3e_C24_013.jpg","Shifts in short-run aggregate supply","macro"],
+  ["CNX_Econ3e_C24_015.jpg","Demand-pull and cost-push inflation","macro"],
+  ["CNX_Econ3e_C25_031.jpg","Keynesian AD/AS (horizontal SRAS)","macro"],
+  ["CNX_Econ3e_C25_006.jpg","Phillips curve","macro"],
+  ["CNX_Econ3e_C26_002.jpg","Neoclassical vertical LRAS","macro"],
+  ["CNX_Econ3e_C26_003.jpg","Self-correction back to potential GDP","macro"],
+  ["CNX_Econ3e_C28_002.jpg","Monetary policy in the loanable funds market","macro"],
+  ["CNX_Econ3e_C30_013.jpg","Crowding out","macro"],
+].map(([f,name,group])=>({img:"images/openstax/"+f,name,group}));
+function GraphBlitz({players,initialPlayer}){
+const[pl,setPl]=useState(initialPlayer||"");const[grp,setGrp]=useState("all");
+const[ph,setPh]=useState("sel");const[set,setSet]=useState([]);const[ix,setIx]=useState(0);
+const[pick,setPick]=useState(null);const[score,setScore]=useState(0);const[streak,setStreak]=useState(0);const[bestStreak,setBestStreak]=useState(0);
+const[tm,setTm]=useState(0);const[bests,setBests]=useState({});const[newBest,setNewBest]=useState(false);
+const ROUND=15,SECS=5;const lock=useRef(-1);const adv=useRef(null);
+useEffect(()=>()=>clearTimeout(adv.current),[]);
+useEffect(()=>{const r=db.ref("blitzBest");const h=s=>setBests(s.val()||{});r.on("value",h);return()=>r.off("value",h)},[]);
+const pool=BLITZ_GRAPHS.filter(g=>grp==="all"||g.group===grp);
+const start=()=>{if(!pl)return;const order=[...pool].sort(()=>Math.random()-.5).slice(0,Math.min(ROUND,pool.length));
+setSet(order.map(g=>{const others=pool.filter(x=>x!==g).sort(()=>Math.random()-.5).slice(0,3);return {...g,opts:[g,...others].sort(()=>Math.random()-.5).map(x=>x.name)}}));
+lock.current=-1;clearTimeout(adv.current);setTm(SECS);setIx(0);setPick(null);setScore(0);setStreak(0);setBestStreak(0);setNewBest(false);setPh("play")};
+useEffect(()=>{if(ph!=="play"||pick!==null)return;if(tm<=0){answer("(time)");return}const t=setTimeout(()=>setTm(x=>x-1),1e3);return()=>clearTimeout(t)},[ph,pick,tm]);
+const cur=set[ix];
+const answer=name=>{if(pick!==null||!cur||lock.current===ix)return;lock.current=ix;setPick(name);if(name===cur.name){setScore(s=>s+1);setStreak(s=>{const n=s+1;setBestStreak(b=>Math.max(b,n));return n})}else setStreak(0);
+clearTimeout(adv.current);adv.current=setTimeout(()=>{if(ix+1>=set.length)finish(name===cur.name);else{setTm(SECS);setIx(ix+1);setPick(null)}},900)};
+const finish=lastOk=>{setPh("done")};
+useEffect(()=>{if(ph!=="done"||!pl)return;const prev=bests[pl];if(!prev||score>prev.score||(score===prev.score&&bestStreak>(prev.streak||0))){setNewBest(true);db.ref("blitzBest/"+pl).set({score,streak:bestStreak,of:set.length,ts:Date.now()}).catch(e=>console.error(e))}},[ph]);
+const board=Object.entries(bests).filter(([p])=>players.includes(p)).sort((a,b)=>b[1].score-a[1].score||(b[1].streak||0)-(a[1].streak||0)).slice(0,5);
+const boardView=html`<div style=${{background:"#ffffff",border:"1px solid #e2e8f0",borderRadius:12,padding:"12px 16px",marginTop:16}}><div class="m" style=${{fontSize:15,fontWeight:800,color:"#7c3aed",marginBottom:6}}>TEAM BEST SCORES</div>
+${board.length?board.map(([p,b],i)=>html`<div style=${{display:"flex",justifyContent:"space-between",padding:"6px 0",fontSize:16,borderTop:i?"1px solid #f1f5f9":"none"}}><span>${i+1}. ${p}</span><span style=${{fontWeight:800}}>${b.score}/${b.of||ROUND} · best streak ${b.streak||0}</span></div>`):html`<p style=${{fontSize:15,color:"#64748b",margin:0}}>No scores yet. Set the first one.</p>`}</div>`;
+if(ph==="sel")return html`<div class="fu">
+<h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:6}}>📈 Graph Blitz</h2>
+<p style=${{fontSize:16,color:"#64748b",marginBottom:16}}>${ROUND} graphs, ${SECS} seconds each. Name the graph before the clock runs out. Build a streak.</p>
+${!initialPlayer&&html`<label class="m" style=${{fontSize:16,fontWeight:700,color:"#2563eb",display:"block",marginBottom:6}}>WHO ARE YOU?</label>
+<div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6,marginBottom:18}}>${players.map(p=>html`<button onClick=${()=>setPl(p)} style=${{padding:12,borderRadius:8,fontSize:16,fontWeight:pl===p?700:500,background:pl===p?"#2563eb":"#ffffff",border:"2px solid "+(pl===p?"#2563eb":"#e2e8f0"),color:pl===p?"#ffffff":"#1a202c"}}>${p}</button>`)}</div>`}
+<div style=${{display:"flex",gap:8,marginBottom:18}}>${[["all","Micro + macro"],["micro","Micro"],["macro","Macro"]].map(([k,l])=>html`<button onClick=${()=>setGrp(k)} style=${{flex:1,padding:12,borderRadius:10,fontSize:16,fontWeight:700,border:"2px solid "+(grp===k?"#7c3aed":"#e2e8f0"),background:grp===k?"#ede9fe":"#ffffff",color:grp===k?"#5b21b6":"#475569"}}>${l}</button>`)}</div>
+<button onClick=${start} disabled=${!pl} style=${{width:"100%",padding:16,borderRadius:10,fontSize:18,fontWeight:800,background:pl?"#7c3aed":"#e2e8f0",color:pl?"#ffffff":"#64748b"}}>Start Graph Blitz</button>
+${boardView}</div>`;
+if(ph==="done")return html`<div class="fu" style=${{maxWidth:500,margin:"0 auto",textAlign:"center"}}>
+<div style=${{fontSize:52}}>${score>=12?"🔥":score>=8?"💪":"📈"}</div><h2 class="m" style=${{fontSize:22,fontWeight:800,color:"#7c3aed"}}>${score}/${set.length}</h2>
+<p style=${{fontSize:17}}>Best streak: <b>${bestStreak}</b></p>
+${newBest&&html`<p style=${{fontSize:17,fontWeight:800,color:"#16a34a"}}>New personal best!</p>`}
+<button onClick=${start} style=${{width:"100%",padding:14,borderRadius:10,fontSize:18,fontWeight:800,background:"#7c3aed",color:"#ffffff",margin:"12px 0 8px"}}>Play again</button>
+<button onClick=${()=>setPh("sel")} className="secondary-btn" style=${{width:"100%"}}>Back</button>
+${boardView}</div>`;
+return html`<div class="fu">
+<div style=${{display:"flex",justifyContent:"space-between",marginBottom:8}}><span class="m" style=${{fontSize:17,color:"#64748b"}}>${ix+1}/${set.length}</span><span class="m" style=${{fontSize:17,fontWeight:800,color:"#7c3aed"}}>🔥 ${streak} · ${score} right</span></div>
+<div style=${{display:"flex",gap:10,alignItems:"center",marginBottom:10}}><div style=${{flex:1,height:6,background:"#ede9fe",borderRadius:3}}><div style=${{width:(pick!==null?0:tm/SECS*100)+"%",height:"100%",background:tm<=2?"#ef4444":"#7c3aed",borderRadius:3,transition:"width 1s linear"}}/></div><span class="m" style=${{fontSize:20,fontWeight:800,color:tm<=2?"#ef4444":"#7c3aed"}}>${tm}s</span></div>
+<div style=${{background:"#ffffff",border:"1px solid #e2e8f0",borderRadius:12,padding:8,marginBottom:12,textAlign:"center"}}><img src=${cur.img} alt="Graph to identify" style=${{maxWidth:"100%",maxHeight:"42vh",objectFit:"contain"}}/></div>
+<div style=${{display:"grid",gap:8}}>${cur.opts.map(o=>{const done=pick!==null,isAns=o===cur.name,isPick=o===pick;
+let bg="#ffffff",bd="#e2e8f0",col="#1a202c";if(done){if(isAns){bg="#dcfce7";bd="#16a34a";col="#166534"}else if(isPick){bg="#fee2e2";bd="#ef4444";col="#991b1b"}else{col="#94a3b8"}}
+return html`<button onClick=${()=>answer(o)} disabled=${done} style=${{padding:"14px 16px",borderRadius:10,fontSize:17,fontWeight:700,textAlign:"left",background:bg,border:"2px solid "+bd,color:col}}>${o}</button>`})}</div>
+${pick==="(time)"&&html`<p style=${{textAlign:"center",fontWeight:800,color:"#ef4444",marginTop:8}}>Time! It was: ${cur.name}</p>`}
+</div>`;
+}
+
+// ═══ CHALLENGE A TEAMMATE ═══
+// One player sends a 10-question set to a teammate. Both play the same set on their
+// own time; results sit in Firebase challenges/<id>/res/<player>. Answers also go
+// to hist through the normal addH, so practice counts everywhere else too.
+const CH_DECKS=[
+  {id:"mixed",label:"Mixed (all subjects)",f:q=>q.cat!=="Potpourri"},
+  {id:"Microeconomics",label:"Microeconomics",f:q=>q.cat==="Microeconomics"&&q.src!=="OpenStax 3e"},
+  {id:"Macroeconomics",label:"Macroeconomics",f:q=>q.cat==="Macroeconomics"&&q.src!=="OpenStax 3e"},
+  {id:"Resource/Policy",label:"Resource & Policy",f:q=>q.cat==="Resource/Policy"&&q.src!=="OpenStax 3e"},
+  {id:"Quantitative",label:"Quantitative",f:q=>q.cat==="Quantitative"&&q.src!=="OpenStax 3e"},
+  {id:"Marketing",label:"Marketing",f:q=>q.cat==="Marketing"},
+  {id:"Agribusiness/Finance",label:"Finance & Accounting",f:q=>q.cat==="Agribusiness/Finance"&&q.src!=="OpenStax 3e"},
+  {id:"Management",label:"Management",f:q=>q.cat==="Management"},
+  {id:"openstax",label:"OpenStax graphs",f:q=>q.src==="OpenStax 3e"},
+];
+function Challenges({players,allQs,addH,addFlash,addBug,initialPlayer}){
+const[me,setMe]=useState(initialPlayer||"");const[list,setList]=useState({});const[loaded,setLoaded]=useState(false);
+const[view,setView]=useState("list");const[opp,setOpp]=useState("");const[deck,setDeck]=useState("mixed");const[playId,setPlayId]=useState(null);const[err,setErr]=useState("");
+const N=10;
+useEffect(()=>{const r=db.ref("challenges");const h=s=>{setList(s.val()||{});setLoaded(true)};r.on("value",h,e=>{setErr("Challenges could not load: "+e.message);setLoaded(true)});return()=>r.off("value",h)},[]);
+const byId=useMemo(()=>{const m={};allQs.forEach(q=>{m[q.id]=q});return m},[allQs]);
+const mine=Object.entries(list).map(([id,c])=>({id,...c})).filter(c=>c.from===me||c.to===me).sort((a,b)=>b.created-a.created);
+const resOf=(c,p)=>(c.res||{})[p]||null;
+const doneBy=(c,p)=>{const r=resOf(c,p);return !!r&&Object.keys(r.qa||{}).length>=(c.qids||[]).length};
+const create=()=>{if(!me||!opp)return;const d=CH_DECKS.find(x=>x.id===deck);const pool=allQs.filter(d.f).filter(q=>q.id);
+if(pool.length<N){setErr("Not enough questions in that deck.");return}
+const qids=[...pool].sort(()=>Math.random()-.5).slice(0,N).map(q=>q.id);
+const ref=db.ref("challenges").push();ref.set({from:me,to:opp,deck:d.label,qids,created:Date.now()}).then(()=>{setPlayId(ref.key);setView("play")}).catch(e=>setErr("Could not create the challenge: "+e.message))};
+const qa=useRef({});
+const wrapH=c=>h=>{addH(h);const cur=resOf(c,me);if(!qa.current.init){qa.current={init:true,map:{...(cur&&cur.qa||{})}}}
+qa.current.map[h.qid]=h.correct?1:0;const vals=Object.values(qa.current.map);const pts=(c.qids||[]).reduce((s,id)=>s+(qa.current.map[id]===1?(byId[id]?.pts||0):0),0);
+db.ref("challenges/"+c.id+"/res/"+me).set({qa:qa.current.map,correct:vals.filter(v=>v===1).length,pts,ts:Date.now()}).catch(e=>console.error(e))};
+if(!me)return html`<div class="fu"><h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:10}}>⚔️ Challenge a Teammate</h2>
+<label class="m" style=${{fontSize:16,fontWeight:700,color:"#2563eb",display:"block",marginBottom:6}}>WHO ARE YOU?</label>
+<div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6}}>${players.map(p=>html`<button onClick=${()=>setMe(p)} style=${{padding:12,borderRadius:8,fontSize:16,background:"#ffffff",border:"2px solid #e2e8f0"}}>${p}</button>`)}</div></div>`;
+if(view==="play"&&playId&&list[playId]){const c={id:playId,...list[playId]};const r=resOf(c,me);const answered=r&&r.qa||{};
+const qs=(c.qids||[]).filter(id=>!(id in answered)).map(id=>byId[id]).filter(Boolean);const other=c.from===me?c.to:c.from;
+return html`<${Assess} key=${playId} qs=${qs} players=${players} addH=${wrapH(c)} named=${[]} addFlash=${addFlash} addBug=${addBug} initialPlayer=${me} repeatMisses=${false}
+title=${"⚔️ Challenge vs "+other} subtitle=${c.deck+" · "+(c.qids||[]).length+" questions · same set for both of you"} startLabel="Start challenge" onBack=${()=>{qa.current={};setView("list")}} emptyMessage="You have answered every question in this challenge."/>`}
+if(view==="new")return html`<div class="fu">
+<button onClick=${()=>setView("list")} className="secondary-btn" style=${{marginBottom:12}}>← Back</button>
+<h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:6}}>⚔️ New challenge</h2>
+<p style=${{fontSize:16,color:"#64748b",marginBottom:14}}>You both get the same ${N} questions. Higher score wins; points break a tie.</p>
+<label class="m" style=${{fontSize:16,fontWeight:700,color:"#dc2626",display:"block",marginBottom:6}}>CHALLENGE WHO?</label>
+<div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6,marginBottom:16}}>${players.filter(p=>p!==me).map(p=>html`<button onClick=${()=>setOpp(p)} style=${{padding:12,borderRadius:8,fontSize:16,fontWeight:opp===p?700:500,background:opp===p?"#dc2626":"#ffffff",border:"2px solid "+(opp===p?"#dc2626":"#e2e8f0"),color:opp===p?"#ffffff":"#1a202c"}}>${p}</button>`)}</div>
+<label class="m" style=${{fontSize:16,fontWeight:700,color:"#dc2626",display:"block",marginBottom:6}}>DECK</label>
+<div style=${{display:"flex",flexWrap:"wrap",gap:8,marginBottom:18}}>${CH_DECKS.map(d=>html`<button onClick=${()=>setDeck(d.id)} style=${{padding:"10px 14px",borderRadius:20,fontSize:15,fontWeight:700,border:"2px solid "+(deck===d.id?"#dc2626":"#e2e8f0"),background:deck===d.id?"#fee2e2":"#ffffff",color:deck===d.id?"#991b1b":"#475569"}}>${d.label}</button>`)}</div>
+${err&&html`<p role="alert" style=${{color:"#b91c1c",fontWeight:700}}>${err}</p>`}
+<button onClick=${create} disabled=${!opp} style=${{width:"100%",padding:16,borderRadius:10,fontSize:18,fontWeight:800,background:opp?"#dc2626":"#e2e8f0",color:opp?"#ffffff":"#64748b"}}>Send challenge and play my turn</button></div>`;
+const card=c=>{const other=c.from===me?c.to:c.from;const myDone=doneBy(c,me),oDone=doneBy(c,other);const mr=resOf(c,me),or=resOf(c,other);
+let status,color="#64748b",action=null;
+if(myDone&&oDone){const m=[mr.correct,mr.pts],o=[or.correct,or.pts];const win=m[0]>o[0]||(m[0]===o[0]&&m[1]>o[1]),tie=m[0]===o[0]&&m[1]===o[1];
+status=tie?"Tie":win?"You won":other+" won";color=tie?"#2563eb":win?"#16a34a":"#dc2626"}
+else if(!myDone){status=mr?"Finish your turn":"Your turn";color="#dc2626";action=html`<button onClick=${()=>{qa.current={};setPlayId(c.id);setView("play")}} style=${{padding:"10px 16px",borderRadius:10,fontSize:16,fontWeight:800,background:"#dc2626",color:"#ffffff"}}>Play</button>`}
+else status="Waiting for "+other;
+const line=(p,r)=>html`<span>${p}: <b>${r?r.correct+"/"+(c.qids||[]).length+" · "+r.pts+" pts":"–"}</b></span>`;
+return html`<div key=${c.id} style=${{background:"#ffffff",border:"1px solid #e2e8f0",borderRadius:12,padding:"14px 16px",marginBottom:10}}>
+<div style=${{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}><div><div style=${{fontSize:17,fontWeight:800}}>You vs ${other}</div><div style=${{fontSize:15,color:"#64748b"}}>${c.deck} · ${c.from===me?"you sent it":other+" sent it"}</div></div>
+<div style=${{display:"flex",gap:10,alignItems:"center"}}><span style=${{fontWeight:800,color}}>${status}</span>${action}</div></div>
+${(mr||or)&&html`<div style=${{display:"flex",gap:16,flexWrap:"wrap",fontSize:15,marginTop:8,color:"#334155"}}>${line("You",mr)}${line(other,myDone?or:or&&{correct:"?",pts:"?"})}</div>`}
+</div>`};
+const yourTurn=mine.filter(c=>!doneBy(c,me));const rest=mine.filter(c=>doneBy(c,me));
+return html`<div class="fu">
+<div style=${{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginBottom:12,flexWrap:"wrap"}}><h2 class="m" style=${{fontSize:20,fontWeight:800,margin:0}}>⚔️ Challenges · ${me}</h2>
+<button onClick=${()=>{setOpp("");setErr("");setView("new")}} style=${{padding:"12px 18px",borderRadius:10,fontSize:16,fontWeight:800,background:"#dc2626",color:"#ffffff"}}>+ Challenge a teammate</button></div>
+${err&&html`<p role="alert" style=${{color:"#b91c1c",fontWeight:700}}>${err}</p>`}
+${!loaded?html`<p role="status" style=${{color:"#64748b"}}>Loading challenges…</p>`:!mine.length?html`<p style=${{fontSize:16,color:"#64748b"}}>No challenges yet. Send one to a teammate: you both answer the same 10 questions, and the higher score wins.</p>`:null}
+${yourTurn.length>0&&html`<h3 class="m" style=${{fontSize:15,fontWeight:800,color:"#dc2626",margin:"8px 0"}}>YOUR TURN</h3>${yourTurn.map(card)}`}
+${rest.length>0&&html`<h3 class="m" style=${{fontSize:15,fontWeight:800,color:"#64748b",margin:"14px 0 8px"}}>SENT AND FINISHED</h3>${rest.map(card)}`}
 </div>`;
 }
 
