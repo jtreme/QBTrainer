@@ -4820,18 +4820,19 @@ return html`<div className="app-shell">
 </header>
 
 <div className="nav-wrap"><div className="nav-shell">
-${tabs.map(t=>{const active=tab===t.id||(["train","flash","assess","topics"].includes(tab)&&t.id==="practice");return html`<button key=${t.id} onClick=${()=>setTab(t.id)} className=${"nav-btn "+(active?"nav-btn-active":"")}>${t.i}<span>${t.l}</span></button>`})}
+${tabs.map(t=>{const active=tab===t.id||(["train","flash","assess","topics","openstax","quickmath","blitz","challenge"].includes(tab)&&t.id==="practice");return html`<button key=${t.id} onClick=${()=>setTab(t.id)} className=${"nav-btn "+(active?"nav-btn-active":"")}>${t.i}<span>${t.l}</span></button>`})}
 </div></div>
 <main className="page-shell">
 ${alumniLoadError&&html`<p role="alert" className="section-card" style=${{color:"#b91c1c"}}>${alumniLoadError} Practice names are hidden until their status is available.</p>`}
 ${!rosterReady&&!alumniLoadError&&html`<p role="status" style=${{color:"#64748b"}}>Loading active roster and alumni status…</p>`}
 ${tab==="today"&&html`<${Today} players=${activePlayers} hist=${hist} flash=${flash} setTab=${setTab} named=${named} allQs=${allQs} activeStudent=${activeStudent} setActiveStudent=${setActiveStudent} recommendation=${recommendation} topicCompleted=${!!topicCompleted[activeStudent]}/>`}
 ${tab==="practice"&&html`<${PracticeHome} trainQs=${trainQs} assessQs=${assessQs} named=${named} flash=${flash} setTab=${setTab} activeStudent=${activeStudent} recommendation=${recommendation}/>`}
-${["train","flash","assess","topics","quickmath","blitz","challenge"].includes(tab)&&html`<button onClick=${()=>setTab("practice")} className="secondary-btn" style=${{marginBottom:12}}>← Practice menu</button>`}
+${["train","flash","assess","topics","openstax","quickmath","blitz","challenge"].includes(tab)&&html`<button onClick=${()=>setTab("practice")} className="secondary-btn" style=${{marginBottom:12}}>← Practice menu</button>`}
 ${tab==="train"&&html`<${Train} qs=${trainQs} players=${activePlayers} addH=${addH} addBug=${addBug} initialPlayer=${activeStudent}/>`}
 ${tab==="flash"&&html`<${Flash} qs=${[...trainQs,...assessQs]} prog=${flash} setProg=${setFlash} addBug=${addBug}/>`}
 ${tab==="assess"&&html`<${Assess} qs=${assessQs} players=${activePlayers} addH=${addH} named=${named} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
 ${tab==="topics"&&html`<${TopicDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
+${tab==="openstax"&&html`<${TopicDrill} key="openstax" startCat="OpenStax" trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
 ${tab==="quickmath"&&html`<${QuickMath} players=${activePlayers} addH=${addH} initialPlayer=${activeStudent}/>`}
 ${tab==="blitz"&&html`<${GraphBlitz} players=${activePlayers} initialPlayer=${activeStudent}/>`}
 ${tab==="challenge"&&html`<${Challenges} players=${activePlayers} allQs=${allQs} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
@@ -4963,7 +4964,7 @@ return html`<div className="fu">
     <span style=${{fontSize:24}}>✨</span>
     <div>
       <div style=${{fontSize:16,fontWeight:900,color:"#92400e",marginBottom:3}}>New: OpenStax graphs, Quick Math, Graph Blitz, and Challenge a Teammate</div>
-      <div style=${{fontSize:15,color:"#a16207",lineHeight:1.45}}>OpenStax Graph Recognition has 256 questions on textbook graphs, organized by chapter in Topic Drill. Quick Math drills equilibrium, MR, MC, and profit problems against the clock. Graph Blitz has you name each graph against a timer you choose. Challenge a Teammate sends the same 10 questions to a friend so you can compare scores. All three are in the tiles below.</div>
+      <div style=${{fontSize:15,color:"#a16207",lineHeight:1.45}}>OpenStax Graph Recognition has 256 questions on textbook graphs, organized by chapter. Quick Math drills equilibrium, MR, MC, and profit problems against the clock. Graph Blitz has you name each graph against a timer you choose. Challenge a Teammate sends the same 10 questions to a friend so you can compare scores. All three are in the tiles below.</div>
     </div>
   </div>
   <section className="section-card">
@@ -4974,6 +4975,7 @@ return html`<div className="fu">
     <div className="practice-grid">
       ${tile("🧭","Topic Drill",recommendation&&activeStudent?("Recommended for "+activeStudent+": "+recommendation.topic+". Pick it below or choose another focused area."):"Pick a subject, then drill one focused area at a time, such as Elasticity, GDP, Policy, Management, or Quantitative methods.",recommendation&&activeStudent?("Start with "+recommendation.topic):"Best place to start",()=>setTab("topics"),"#0891b2")}
       ${tile("🎯","Missed Questions","Practice only the questions you have answered incorrectly. A question clears after you correct it.","Your personal review pile",()=>setTab("missed"),"#dc2626")}
+      ${tile("📊","OpenStax Graph Recognition","256 questions on micro and macro graphs from the OpenStax Principles of Economics textbook. Pick a chapter and work through its graphs.","By chapter",()=>setTab("openstax"),"#cc0000")}
       ${tile("🧮","Quick Math","Equilibrium, MR, MC, MR = MC, P = MC, costs and profit. New numbers every round, with worked steps.","10 problems a round",()=>setTab("quickmath"),"#d97706")}
       ${tile("📈","Graph Blitz","Name the graph before the clock runs out. 15 graphs. Pick your time per graph and chase your best streak.","Team best scores",()=>setTab("blitz"),"#7c3aed")}
       ${tile("⚔️","Challenge a Teammate","Send a teammate the same 10 questions. You both play on your own time, and the higher score wins.","Head to head",()=>setTab("challenge"),"#be123c")}
@@ -5732,8 +5734,8 @@ const matchesTopicMeta=(q,meta)=>!!meta&&(meta.src?q.src===meta.src:((meta.cat==
 // A subtopic uses the exact category/source boundary of its regular drill.
 const categoryCoveragePool=(allQs,meta,subtopic=null)=>!meta?[]:allQs.filter(q=>subtopic!==null?matchesTopicMeta(q,meta)&&getTopic(q)===subtopic:(meta.only||meta.src)?matchesTopicMeta(q,meta):q.cat===meta.cat);
 
-function TopicDrill({trainQs,assessQs,players,hist=[],historyReady=false,onSelectPlayer,addH,addFlash,addBug,initialPlayer,recommendation,onTopicAttempt,masteryChecks=[],masteryReviews={},masteryReady=false,isCoach=false,onSaveMasteryCheck,onSaveMasteryReview}){
-const[cat,setCat]=useState(null);
+function TopicDrill({trainQs,assessQs,players,hist=[],historyReady=false,onSelectPlayer,addH,addFlash,addBug,initialPlayer,recommendation,onTopicAttempt,masteryChecks=[],masteryReviews={},masteryReady=false,isCoach=false,onSaveMasteryCheck,onSaveMasteryReview,startCat=null}){
+const[cat,setCat]=useState(startCat);
 const[topic,setTopic]=useState(null);
 const[coverageSession,setCoverageSession]=useState(null);
 const[masterySession,setMasterySession]=useState(null);
@@ -5784,7 +5786,7 @@ if(coverageSession&&coverageSession.player===selectedPlayer){
 if(topic){
   const dm=TOPIC_CATS.find(c=>c.cat===cat&&(!c.only||c.only===topic))||TOPIC_CATS.find(c=>c.cat===cat);
   const filtered=allQs.filter(q=>matchesMeta(q,dm)&&getTopic(q)===topic);
-  const back=dm&&dm.only?()=>{setTopic(null);setCat(null);}:()=>setTopic(null);
+  const back=dm&&dm.only?()=>{setTopic(null);setCat(startCat);}:()=>setTopic(null);
   const sub=dm&&dm.sub?dm.sub+" · instant feedback with explanations":dm&&dm.only?dm.label+" competition prep · instant feedback with explanations":"Part of "+cat+" · instant feedback with explanations";
   return html`<div>${dm&&html`${studentPicker}${coverageCard(dm,dm.only?null:topic)}`}
     ${dm&&!dm.only&&html`<${MasteryCard} pool=${filtered} hist=${hist} player=${selectedPlayer} category=${dm.cat} subtopic=${topic} checks=${masteryChecks} reviews=${masteryReviews} ready=${historyReady&&masteryReady} onOpen=${()=>setMasterySession({meta:dm,subtopic:topic,player:selectedPlayer})}/>`}
@@ -5799,7 +5801,7 @@ if(cat){
   allQs.filter(q=>matchesMeta(q,meta)).forEach(q=>{const t=getTopic(q);if(!byTopic[t])byTopic[t]={n:0,saea:0};byTopic[t].n++;if(q.src&&q.src!=="OpenStax 3e")byTopic[t].saea++;});
   const rows=Object.entries(byTopic).filter(([t])=>!meta.only||t===meta.only).sort((a,b)=>meta.src?parseInt(a[0])-parseInt(b[0]):b[1].n-a[1].n);
   return html`<div class="fu">
-  <button onClick=${()=>setCat(null)} class="secondary-btn" style=${{marginBottom:14}}>← Subjects</button>
+  ${!startCat&&html`<button onClick=${()=>setCat(null)} class="secondary-btn" style=${{marginBottom:14}}>← Subjects</button>`}
   <h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:4}}>${meta.emoji} ${meta.label}</h2>
   ${studentPicker}${coverageCard(meta)}
   <p style=${{fontSize:16,color:"#64748b",marginBottom:16}}>Pick a subtopic to practice only its unattempted questions or review the full subtopic. Remaining counts are personal to the student selected above.</p>
@@ -5827,7 +5829,7 @@ ${recommendation&&initialPlayer&&html`<button onClick=${()=>{setCat(recommendati
   <span style=${{fontSize:14,color:"#0e7490"}}>${recommendation.acc}% accuracy across ${recommendation.t} attempts. Start this drill →</span>
 </button>`}
 <div class="path-grid">
-${TOPIC_CATS.map(c=>{const n=allQs.filter(q=>matchesMeta(q,c)).length,p=selectedPlayer&&historyReady?progressFor(c):null;return html`<button key=${c.cat+(c.only||"")} onClick=${()=>c.only?(setCat(c.cat),setTopic(c.only)):setCat(c.cat)} className="path-card" style=${{"--accent":c.color}}>
+${TOPIC_CATS.filter(c=>c.cat!=="OpenStax").map(c=>{const n=allQs.filter(q=>matchesMeta(q,c)).length,p=selectedPlayer&&historyReady?progressFor(c):null;return html`<button key=${c.cat+(c.only||"")} onClick=${()=>c.only?(setCat(c.cat),setTopic(c.only)):setCat(c.cat)} className="path-card" style=${{"--accent":c.color}}>
   <div className="path-icon">${c.emoji}</div>
   <div style=${{flex:1}}>
     <div className="path-title-row"><span className="path-title">${c.label}</span></div>
