@@ -107,6 +107,12 @@ details>summary{font-family:var(--cond);letter-spacing:.06em;text-transform:uppe
 .deck-count{font-family:var(--cond);font-size:26px;font-weight:700;line-height:1;white-space:nowrap}.deck-count small{font-size:15px;color:var(--muted);font-weight:600}
 button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--red)!important}
 button[aria-pressed="true"]:before{content:"\2713\00a0";font-weight:800}
+/* round 3: tighter secondary tiles, clear hover */
+.practice-tile{min-height:0;padding:16px 18px 18px;transition:border-color .12s ease,background .12s ease}
+.practice-sub{margin-bottom:12px}
+.practice-tile:hover,.path-card:hover{border-color:var(--red)}
+.section-card>.practice-grid>.practice-tile:nth-child(1):hover{background:#141212;border-color:var(--red)}
+.practice-tile:hover .practice-title,.path-card:hover .path-title{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:4px}
 </style>
 
 </head>
@@ -5046,13 +5052,6 @@ const tile=(emoji,title,sub,meta,action,accent)=>html`<button onClick=${action} 
   <span className="meta-chip">${meta}</span>
 </button>`;
 return html`<div className="fu">
-  <div style=${{background:"#f8f6f1",border:"1px solid #d3ccc0",borderRadius:6,padding:"14px 18px",marginBottom:14,display:"flex",gap:12,alignItems:"flex-start"}}>
-    <span style=${{fontSize:24}}>✨</span>
-    <div>
-      <div style=${{fontSize:16,fontWeight:900,color:"#1c1a18",marginBottom:3}}>New: OpenStax graphs, Quick Math, Graph Blitz, and Challenge a Teammate</div>
-      <div style=${{fontSize:15,color:"#4d4742",lineHeight:1.45}}>OpenStax Graph Recognition has 256 questions on textbook graphs, organized by chapter. Quick Math drills equilibrium, MR, MC, and profit problems against the clock. Graph Blitz has you name each graph against a timer you choose. Challenge a Teammate sends the same 10 questions to a friend so you can compare scores. All three are in the tiles below.</div>
-    </div>
-  </div>
   <section className="section-card">
     <div className="section-header">
       <div><h2 className="section-title m">Practice</h2><p className="section-copy">Start with a Topic Drill. Then use Missed Questions to clean up what gave you trouble.</p></div>
