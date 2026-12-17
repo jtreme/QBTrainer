@@ -5397,7 +5397,9 @@ const fixPanel=isCoach&&html`<div style=${{background:"#ffffff",border:"1px soli
   ${fixOpen&&html`<p style=${{fontSize:14,color:"#625b54",margin:"8px 0"}}>Tap "Mark right" on any question that was graded wrong by mistake. It changes ${who}'s history for that question to correct and removes it from this list.</p>
   ${fixErr&&html`<p role="alert" style=${{color:"#b91c1c",fontWeight:700}}>${fixErr}</p>`}
   ${missed.map(q=>html`<div key=${q.id} style=${{display:"flex",gap:10,alignItems:"center",borderTop:"1px solid #efebe3",padding:"8px 0"}}>
-    <div style=${{flex:1}}><div style=${{fontSize:15,fontWeight:700}}>${q.q}</div><div style=${{fontSize:14,color:"#166534"}}>Answer: ${ansText(q)}</div></div>
+    <div style=${{flex:1}}><div style=${{fontSize:15,fontWeight:700}}>${q.q}</div><div style=${{fontSize:14,color:"#166534"}}>Key: ${ansText(q)}</div>
+    ${(()=>{const wr=hist.filter(h=>h&&h.player===who&&h.qid===q.id&&!h.correct).sort((a,b)=>(b.ts||0)-(a.ts||0));const typed=[...new Set(wr.map(h=>h.ans).filter(Boolean))];
+      return html`<div style=${{fontSize:14,color:"#991b1b"}}>${typed.length?(who+" answered: "+typed.join(" · ")):"Answer not saved (missed before Dec 17, when answers started being saved)"}</div>`})()}</div>
     <button onClick=${()=>markRight(q)} style=${{padding:"8px 12px",borderRadius:6,fontSize:14,fontWeight:800,background:"#16a34a",color:"#ffffff",whiteSpace:"nowrap"}}>Mark right</button></div>`)}`}
 </div>`;
 return html`<div>${fixPanel}<${Assess} key=${who} qs=${missed} players=${[who]} initialPlayer=${who} named=${[]} addH=${addH} addFlash=${addFlash} addBug=${addBug}
@@ -5430,7 +5432,7 @@ useEffect(()=>{if(ph==="play"&&!fb&&tm>0)ref.current=setTimeout(()=>setTm(t=>t-1
 // Records the answer exactly as before (same Firebase hist format), then shows
 // instant feedback instead of jumping straight to the next question.
 const record=(ua,ok)=>{const q=dk[ix];
-setAnswers(p=>[...p,{i:ix,ua,ok,pts:q.pts,cat:q.cat,topic:getTopic(q)}]);addH({player:pl,qid:q.id,q:q.q,cat:q.cat,topic:getTopic(q),pts:ok?q.pts:0,correct:ok,mode:"assess"},ua);
+setAnswers(p=>[...p,{i:ix,ua,ok,pts:q.pts,cat:q.cat,topic:getTopic(q)}]);addH({player:pl,qid:q.id,q:q.q,cat:q.cat,topic:getTopic(q),pts:ok?q.pts:0,correct:ok,mode:"assess",ans:String(q.type==="mc"&&q.options&&"ABCDE".includes(ua)&&ua?ua+". "+(q.options["ABCDE".indexOf(ua)]||""):ua).slice(0,200)},ua);
 if(addFlash)addFlash(q.id,ok);
 // Spaced retrieval: if missed, drop this same question back into the deck 10-15
 // questions ahead so the student has to produce it again. Cap at 2 requeues per
