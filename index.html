@@ -4948,7 +4948,7 @@ ${tab==="topics"&&html`<${TopicDrill} trainQs=${trainQs} assessQs=${assessQs} pl
 ${tab==="openstax"&&html`<${TopicDrill} key="openstax" startCat="OpenStax" trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
 ${tab==="quickmath"&&html`<${QuickMath} players=${activePlayers} addH=${addH} initialPlayer=${activeStudent}/>`}
 ${tab==="blitz"&&html`<${GraphBlitz} players=${activePlayers} initialPlayer=${activeStudent}/>`}
-${tab==="challenge"&&html`<${Challenges} players=${activePlayers} allQs=${allQs} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
+${tab==="challenge"&&html`<${Challenges} players=${activePlayers} allQs=${allQs} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} isCoach=${coach}/>`}
 ${tab==="missed"&&html`<${MissedDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} addH=${addH} addFlash=${addFlash} addBug=${addBug} onBack=${()=>setTab("practice")} initialPlayer=${activeStudent}/>`}
 ${tab==="facts"&&html`<${FactCards}/>`}
 ${tab==="jeopardy"&&html`<${JeopardyBoard} qs=${allQs} players=${activePlayers} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
@@ -5401,7 +5401,7 @@ useEffect(()=>{if(ph==="play"&&!fb&&tm>0)ref.current=setTimeout(()=>setTm(t=>t-1
 // Records the answer exactly as before (same Firebase hist format), then shows
 // instant feedback instead of jumping straight to the next question.
 const record=(ua,ok)=>{const q=dk[ix];
-setAnswers(p=>[...p,{i:ix,ua,ok,pts:q.pts,cat:q.cat,topic:getTopic(q)}]);addH({player:pl,qid:q.id,q:q.q,cat:q.cat,topic:getTopic(q),pts:ok?q.pts:0,correct:ok,mode:"assess"});
+setAnswers(p=>[...p,{i:ix,ua,ok,pts:q.pts,cat:q.cat,topic:getTopic(q)}]);addH({player:pl,qid:q.id,q:q.q,cat:q.cat,topic:getTopic(q),pts:ok?q.pts:0,correct:ok,mode:"assess"},ua);
 if(addFlash)addFlash(q.id,ok);
 // Spaced retrieval: if missed, drop this same question back into the deck 10-15
 // questions ahead so the student has to produce it again. Cap at 2 requeues per
@@ -5411,7 +5411,7 @@ const gap=10+Math.floor(Math.random()*6);
 setDk(d=>{const nd=[...d];nd.splice(Math.min(nd.length,ix+gap+1),0,q);return nd;});}}
 clearTimeout(ref.current);setFb({ua,ok});};
 const submit=()=>{if(fb)return;const q=dk[ix];let ua="",ok=false;
-if(q.type==="mc"&&q.options){ua=mc||"—";ok=mc===q.a}else{ua=typed.trim()||"—";const cl=s=>s.toLowerCase().replace(/[^a-z0-9\s]/g,"").trim(),uc=cl(ua),ac=cl(q.a),mn=s=>s.toLowerCase().replace(/[^a-z0-9+\-*/=.]/g,"").replace(/^=/,""),un=mn(ua),an=mn(q.a),eqn=s=>s.toLowerCase().replace(/[−–—]/g,"-").replace(/\([^)]*\)/g,"").replace(/\s+/g,"").replace(/^[a-z]{1,3}=/,""),ue=eqn(ua),ae=eqn(q.a);if(/^-?[0-9.]+$/.test(an)){ok=un.length>0&&parseFloat(un)===parseFloat(an)}else{const bare=q.a.replace(/\([^)]*\)/g,"").replace(/[−–—]/g,"-").trim();if(/^[+\-]?\d+(?:\.\d+)?$/.test(bare)){let tgt=parseFloat(bare);if(tgt>=0&&/minus|negative/i.test(q.a))tgt=-Math.abs(tgt);const uv=parseFloat(ua.replace(/[−–—]/g,"-").replace(/[^0-9.\-]/g,""));ok=!isNaN(uv)&&uv===tgt;}else{ok=uc.length>0&&(uc===ac||uc.replace(/\s+/g,"")===ac.replace(/\s+/g,"")||(ue.length>0&&ue===ae)||(un===an&&un.length>0)||(uc.length>2&&(ac.includes(uc)||uc.includes(ac))));if(!ok&&/^-?[0-9.]+$/.test(un)&&/^-?[0-9.]/.test(an))ok=parseFloat(un)===parseFloat(an);if(!ok)ok=ac.split(" ").filter(w=>w.length>3).some(w=>uc.includes(w))}}if(ok&&usesOpposite(ua,q.a))ok=false;}
+if(q.type==="mc"&&q.options){ua=mc||"—";ok=mc===q.a}else{ua=typed.trim()||"—";const cl=s=>s.toLowerCase().replace(/[^a-z0-9\s]/g,"").trim(),uc=cl(ua),ac=cl(q.a),mn=s=>s.toLowerCase().replace(/[^a-z0-9+\-*/=.]/g,"").replace(/^=/,""),un=mn(ua),an=mn(q.a),eqn=s=>s.toLowerCase().replace(/[−–—]/g,"-").replace(/\([^)]*\)/g,"").replace(/\s+/g,"").replace(/^[a-z]{1,3}=/,""),ue=eqn(ua),ae=eqn(q.a);if(/^-?[0-9.]+$/.test(an)){ok=un.length>0&&parseFloat(un)===parseFloat(an)}else{const bare=q.a.replace(/\([^)]*\)/g,"").replace(/[−–—]/g,"-").trim();if(/^[+\-]?\d+(?:\.\d+)?$/.test(bare)){let tgt=parseFloat(bare);if(tgt>=0&&/minus|negative/i.test(q.a))tgt=-Math.abs(tgt);const uv=parseFloat(ua.replace(/[−–—]/g,"-").replace(/[^0-9.\-]/g,""));ok=!isNaN(uv)&&uv===tgt;}else{ok=uc.length>0&&(uc===ac||uc.replace(/\s+/g,"")===ac.replace(/\s+/g,"")||(ue.length>0&&ue===ae)||(un===an&&un.length>0)||(uc.length>2&&(ac.includes(uc)||uc.includes(ac))));if(!ok&&/^-?[0-9.]+$/.test(un)&&/^-?[0-9.]/.test(an))ok=parseFloat(un)===parseFloat(an);if(!ok)ok=ac.split(" ").filter(w=>w.length>3).some(w=>uc.includes(w));if(!ok){const stem=w=>w.replace(/(ies)$/,"y").replace(/(sses|shes|ches|xes)$/,m=>m.slice(0,-2)).replace(/([^s])s$/,"$1");const us=uc.split(/\s+/).map(stem);ok=ac.split(/\s+/).filter(w=>w.length>3).some(w=>us.includes(stem(w)))}}}if(ok&&usesOpposite(ua,q.a))ok=false;}
 record(ua,ok)};
 const pass=()=>{if(fb)return;record("(passed)",false)};
 const next=()=>{setFb(null);if(ix+1>=dk.length)setPh("done");else{setIx(i=>i+1);setTyped("");setMc(null);setTm(15)}};
@@ -5726,9 +5726,9 @@ const CH_DECKS=[
   {id:"Management",label:"Management",f:q=>q.cat==="Management"},
   {id:"openstax",label:"OpenStax graphs",f:q=>q.src==="OpenStax 3e"},
 ];
-function Challenges({players,allQs,addH,addFlash,addBug,initialPlayer}){
+function Challenges({players,allQs,addH,addFlash,addBug,initialPlayer,isCoach}){
 const[me,setMe]=useState(initialPlayer||"");const[list,setList]=useState({});const[loaded,setLoaded]=useState(false);
-const[view,setView]=useState("list");const[opp,setOpp]=useState("");const[deck,setDeck]=useState("mixed");const[playId,setPlayId]=useState(null);const[err,setErr]=useState("");
+const[view,setView]=useState("list");const[opp,setOpp]=useState("");const[deck,setDeck]=useState("mixed");const[playId,setPlayId]=useState(null);const[err,setErr]=useState("");const[open,setOpen]=useState(null);
 const N=10;
 useEffect(()=>{const r=db.ref("challenges");const h=s=>{setList(s.val()||{});setLoaded(true)};r.on("value",h,e=>{setErr("Challenges could not load: "+e.message);setLoaded(true)});return()=>r.off("value",h)},[]);
 const byId=useMemo(()=>{const m={};allQs.forEach(q=>{m[q.id]=q});return m},[allQs]);
@@ -5740,9 +5740,13 @@ if(pool.length<N){setErr("Not enough questions in that deck.");return}
 const qids=[...pool].sort(()=>Math.random()-.5).slice(0,N).map(q=>q.id);
 const ref=db.ref("challenges").push();ref.set({from:me,to:opp,deck:d.label,qids,created:Date.now()}).then(()=>{setPlayId(ref.key);setView("play")}).catch(e=>setErr("Could not create the challenge: "+e.message))};
 const qa=useRef({});
-const wrapH=c=>h=>{addH(h);const cur=resOf(c,me);if(!qa.current.init){qa.current={init:true,map:{...(cur&&cur.qa||{})}}}
-qa.current.map[h.qid]=h.correct?1:0;const vals=Object.values(qa.current.map);const pts=(c.qids||[]).reduce((s,id)=>s+(qa.current.map[id]===1?(byId[id]?.pts||0):0),0);
-db.ref("challenges/"+c.id+"/res/"+fbKey(me)).set({qa:qa.current.map,correct:vals.filter(v=>v===1).length,pts,ts:Date.now()}).catch(e=>console.error(e))};
+const score=(c,map)=>({correct:Object.values(map).filter(v=>v===1).length,pts:(c.qids||[]).reduce((s,id)=>s+(map[id]===1?(byId[id]?.pts||0):0),0)});
+const wrapH=c=>(h,ua)=>{addH(h);const cur=resOf(c,me);if(!qa.current.init){qa.current={init:true,map:{...(cur&&cur.qa||{})},ans:{...(cur&&cur.ans||{})}}}
+qa.current.map[h.qid]=h.correct?1:0;if(ua!=null)qa.current.ans[h.qid]=String(ua).slice(0,200);
+db.ref("challenges/"+c.id+"/res/"+fbKey(me)).set({qa:qa.current.map,ans:qa.current.ans,...score(c,qa.current.map),ts:Date.now()}).catch(e=>console.error(e))};
+// Coach only: flip one answer right/wrong (for a grading miss) and recompute that player's score.
+const flip=(c,p,qid)=>{const r=resOf(c,p);if(!r)return;const map={...(r.qa||{})};map[qid]=map[qid]===1?0:1;
+db.ref("challenges/"+c.id+"/res/"+fbKey(p)).update({qa:map,...score(c,map),edited:Date.now()}).catch(e=>setErr("Could not save: "+e.message))};
 if(!me)return html`<div class="fu"><h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:10}}>Challenge a Teammate</h2>
 <label class="m" style=${{fontSize:16,fontWeight:700,color:"#232020",display:"block",marginBottom:6}}>WHO ARE YOU?</label>
 <div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6}}>${players.map(p=>html`<button onClick=${()=>setMe(p)} style=${{padding:12,borderRadius:6,fontSize:16,background:"#ffffff",border:"2px solid #e3ddd2"}}>${p}</button>`)}</div></div>`;
@@ -5771,6 +5775,18 @@ return html`<div key=${c.id} style=${{background:"#ffffff",border:"1px solid #e3
 <div style=${{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}><div><div style=${{fontSize:17,fontWeight:800}}>You vs ${other}</div><div style=${{fontSize:15,color:"#625b54"}}>${c.deck} · ${c.from===me?"you sent it":other+" sent it"}</div></div>
 <div style=${{display:"flex",gap:10,alignItems:"center"}}><span style=${{fontWeight:800,color}}>${status}</span>${action}</div></div>
 ${(mr||or)&&html`<div style=${{display:"flex",gap:16,flexWrap:"wrap",fontSize:15,marginTop:8,color:"#383330"}}>${line("You",mr)}${line(other,myDone?or:or&&{correct:"?",pts:"?"})}</div>`}
+${myDone&&html`<button onClick=${()=>setOpen(open===c.id?null:c.id)} style=${{marginTop:10,padding:"8px 12px",borderRadius:6,fontSize:15,fontWeight:700,background:"#f8f6f1",border:"1px solid #d3ccc0",color:"#383330"}}>${open===c.id?"Hide questions":"Review questions"}</button>`}
+${open===c.id&&myDone&&html`<div style=${{marginTop:10}}>
+${isCoach&&html`<p style=${{fontSize:14,color:"#625b54",margin:"0 0 8px"}}>Coach: tap a ✓ or ✗ to change it. The score updates for that player.</p>`}
+${(c.qids||[]).map((id,i)=>{const q=byId[id];const cell=(p,r,show)=>{const v=r&&r.qa?r.qa[id]:undefined;const a=r&&r.ans?r.ans[id]:null;
+const mark=v===1?"✓":v===0?"✗":"–";const col=v===1?"#16a34a":v===0?"#dc2626":"#94a3b8";
+return html`<div style=${{flex:1,minWidth:120}}><div style=${{fontSize:13,color:"#736c64"}}>${p}</div>
+${isCoach&&v!==undefined&&show?html`<button onClick=${()=>flip(c,p,id)} title="Change right/wrong" style=${{fontSize:18,fontWeight:900,color:col,background:"#ffffff",border:"1px solid "+col,borderRadius:6,padding:"2px 10px"}}>${mark}</button>`:html`<span style=${{fontSize:18,fontWeight:900,color:col}}>${show?mark:"?"}</span>`}
+${show&&a&&html`<span style=${{fontSize:14,color:"#383330",marginLeft:6}}>${a}</span>`}</div>`};
+return html`<div style=${{borderTop:"1px solid #efebe3",padding:"8px 0"}}><div style=${{fontSize:15,fontWeight:700}}>${i+1}. ${q?q.q:id}</div>
+${q&&html`<div style=${{fontSize:14,color:"#166534",margin:"2px 0 4px"}}>Answer: ${ansText(q)}</div>`}
+<div style=${{display:"flex",gap:12}}>${cell(c.from,resOf(c,c.from),c.from===me||doneBy(c,c.from))}${cell(c.to,resOf(c,c.to),c.to===me||doneBy(c,c.to))}</div></div>`})}
+</div>`}
 </div>`};
 const yourTurn=mine.filter(c=>!doneBy(c,me));const rest=mine.filter(c=>doneBy(c,me));
 return html`<div class="fu">
