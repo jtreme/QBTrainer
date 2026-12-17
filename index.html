@@ -3152,16 +3152,48 @@ const DIR_STOP=new Set("it is a an the in of to will would goes go gets get be b
 const dirWords=t=>[...new Set(String(t).split(" ").filter(w=>w&&!DIR_STOP.has(w)).map(w=>DIR_DOWN.has(w)?"decrease":DIR_UP.has(w)?"increase":w.replace(/([^s])s$/,"$1")))];
 // "higher income" for "a decrease in income": direction words point opposite ways, so wrong.
 const dirConflict=(ua,a)=>{const k=new Set(dirWords(xcl(String(a).replace(/\([^)]*\)/g," ")))),u=new Set(dirWords(xcl(ua)));const kd=k.has("decrease")&&!k.has("increase"),ki=k.has("increase")&&!k.has("decrease"),ud=u.has("decrease")&&!u.has("increase"),ui=u.has("increase")&&!u.has("decrease");return (kd&&ui)||(ki&&ud)};
-const extraMatch=(ua,q)=>{const u=xcl(ua),a=xcl(String(q.a).replace(/\([^)]*\)/g," "));if(!u)return false;
+// Voice typing spells single letters as words ("eff", "bee", "are").
+const SPOKEN_LETTER={bee:"b",be:"b",see:"c",sea:"c",cee:"c",dee:"d",ee:"e",eff:"f",ef:"f",gee:"g",aitch:"h",jay:"j",kay:"k",el:"l",ell:"l",em:"m",en:"n",oh:"o",pee:"p",pea:"p",cue:"q",queue:"q",are:"r",ar:"r",ess:"s",tee:"t",tea:"t",you:"u",vee:"v",ex:"x",why:"y",zee:"z",zed:"z"};
+const extraMatch=(ua,q)=>{{const w=xcl(ua).split(" ");if(w.length<=2&&SPOKEN_LETTER[w[w.length-1]])ua=(w.length===2?w[0]+" ":"")+SPOKEN_LETTER[w[w.length-1]]}const u=xcl(ua),a=xcl(String(q.a).replace(/\([^)]*\)/g," "));if(!u)return false;
 if(u===a)return true;
 const kn=keyNums(q.a);if(kn.length>=2){const lp=t=>{const m={};String(t).replace(/([A-Za-z]+)\s*=\s*\$?(-?[\d.]+)/g,(x,k,v)=>{m[k.toLowerCase()]=+v});return m};const kl=lp(q.a),ul=lp(ua);const kk=Object.keys(kl);
 if(kk.length>=2&&Object.keys(ul).length)return kk.every(k=>k in ul&&Math.abs(ul[k]-kl[k])<1e-9);const un=userNums(ua);if(un.length===kn.length&&kn.every((v,i)=>Math.abs(Math.abs(v)-Math.abs(un[i]))<1e-9))return true}
-if(kn.length===1&&/^[0-9.\s\/half]+$/i.test(String(ua).trim())){const un=userNums(ua);if(un.length===1&&Math.abs(un[0]-kn[0])<1e-9)return true}
+if(kn.length===1){const un=userNums(ua);if(un.length===1&&Math.abs(Math.abs(un[0])-Math.abs(kn[0]))<1e-9&&!/[a-z]{4,}/.test(xcl(ua).replace(/\b(billion|million|thousand|trillion|dollars?|percent|units?|gallons?|bushels?|tons?|pounds?|cents?|per|hour|year|month|week|day)\b/g,"")))return true}
 const lab=a.match(/^(?:point|curve|market|area|figure|panel|line|graph|option|region)s?\s+([a-z0-9]{1,3})$/);if(lab&&(u===lab[1]||u===lab[0]))return true;
 const lab2=String(q.a).toLowerCase().match(/^(point|curve|market|area|figure|panel|line|graph|option|region)s?\s*\(?([a-z0-9]{1,3})\)?\s*(?:[,;:.\-–—]|$)/);if(lab2&&(u===lab2[2]||u===lab2[1]+" "+lab2[2]))return true;
 const ck=dirWords(a),cu=new Set(dirWords(u));if(ck.length&&ck.length<=4&&ck.every(w=>cu.has(w)))return true;
 if(Array.isArray(q.alt))return q.alt.some(x=>{const c=xcl(x);return c&&(u===c||(c.length>3&&u.includes(c)))});
 return false};
+// Typed-answer grader. Pulled out of Assess.submit (Dec 2026) so it can run a second time on
+// answers with spoken numbers turned into digits ("two seventy" -> "270") for voice typing.
+const gradeTyped=(ua,q)=>{let ok=false;const cl=s=>s.toLowerCase().replace(/[^a-z0-9\s]/g,"").trim(),uc=cl(ua),ac=cl(q.a),mn=s=>s.toLowerCase().replace(/[^a-z0-9+\-*/=.]/g,"").replace(/^=/,""),un=mn(ua),an=mn(q.a),eqn=s=>s.toLowerCase().replace(/[−–—]/g,"-").replace(/\([^)]*\)/g,"").replace(/\s+/g,"").replace(/^[a-z]{1,3}=/,""),ue=eqn(ua),ae=eqn(q.a);if(keyNums(q.a).length<2&&/^-?[0-9.]+$/.test(an)){ok=un.length>0&&parseFloat(un)===parseFloat(an)}else{const bare=q.a.replace(/\([^)]*\)/g,"").replace(/[−–—]/g,"-").trim();if(/^[+\-]?\d+(?:\.\d+)?$/.test(bare)){let tgt=parseFloat(bare);if(tgt>=0&&/minus|negative/i.test(q.a))tgt=-Math.abs(tgt);const uv=parseFloat(ua.replace(/[−–—]/g,"-").replace(/[^0-9.\-]/g,""));ok=!isNaN(uv)&&uv===tgt;}else{ok=uc.length>0&&(uc===ac||uc.replace(/\s+/g,"")===ac.replace(/\s+/g,"")||(ue.length>0&&ue===ae)||(un===an&&un.length>0&&keyNums(q.a).length<2)||(uc.length>2&&(ac.includes(uc)||uc.includes(ac))));if(!ok&&keyNums(q.a).length<2&&/^-?[0-9.]+$/.test(un)&&/^-?[0-9.]/.test(an))ok=parseFloat(un)===parseFloat(an);if(!ok)ok=ac.split(" ").filter(w=>w.length>3).some(w=>uc.includes(w));if(!ok){const stem=w=>w.replace(/(ies)$/,"y").replace(/(sses|shes|ches|xes)$/,m=>m.slice(0,-2)).replace(/([^s])s$/,"$1");const us=uc.split(/\s+/).map(stem);ok=ac.split(/\s+/).filter(w=>w.length>3).some(w=>us.includes(stem(w)))}}}if(ok&&keyNums(q.a).length>=2&&uc!==ac&&!/[a-z]{4,}/.test(cl(q.a.replace(/\([^)]*\)/g,""))))ok=false;if(!ok)ok=extraMatch(ua,q);if(ok&&(usesOpposite(ua,q.a)||dirConflict(ua,q.a)))ok=false;return ok};
+const NW_ONES={zero:0,oh:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19};
+const NW_TENS={twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+const NW_BIG={thousand:1e3,million:1e6,billion:1e9,trillion:1e12};
+// "two seventy" -> 270, "two hundred and seventy" -> 270, "one point eight" -> 1.8, "a half" -> 0.5.
+// Million/billion are kept as words after the number ("two seventy billion" -> "270 billion").
+const numWords=t=>{const words=String(t).replace(/(\d)-(?=[a-z])/gi,"$1 ").replace(/([a-z])-(?=[a-z])/gi,"$1 ").split(/\s+/).filter(Boolean);
+const key=w=>w.toLowerCase().replace(/[^a-z]/g,"");const out=[];let k=0;
+const isNum=w=>{const x=key(w);return x in NW_ONES||x in NW_TENS};
+while(k<words.length){const w0=key(words[k]);if(!isNum(words[k])){out.push(words[k]);k++;continue}
+ // collect a run: number words, "hundred", "and" right after hundred, then optional "point" + digits
+ const run=[];let prev="";while(k<words.length){const x=key(words[k]);
+  if(x in NW_ONES||x in NW_TENS||x==="hundred"||(x==="and"&&prev==="hundred"&&k+1<words.length&&isNum(words[k+1]))){if(x!=="and")run.push(x);prev=x;k++;
+   if(/[^a-z0-9\s]$/i.test(words[k-1])&&!/^[a-z]+$/i.test(words[k-1]))break}else break}
+ let dec="";if(k+1<words.length&&key(words[k])==="point"&&key(words[k+1]) in NW_ONES){k++;while(k<words.length&&key(words[k]) in NW_ONES&&NW_ONES[key(words[k])]<10){dec+=NW_ONES[key(words[k])];k++}}
+ const chunks=[];let cur=null,hund=false;
+ for(const x of run){if(x==="hundred"){cur=(cur==null?1:cur)*100;hund=true;continue}
+  const v=x in NW_ONES?NW_ONES[x]:NW_TENS[x];
+  if(cur==null){cur=v;continue}
+  if(hund&&cur%100===0){cur+=v;continue}
+  if(cur%10===0&&cur%100!==0&&v<10){cur+=v;continue}
+  if(hund&&cur%10===0&&v<10){cur+=v;continue}
+  chunks.push(cur);cur=v;hund=false}
+ if(cur!=null)chunks.push(cur);
+ let n=0;for(const c of chunks)n=n*(c<10?10:100)+c;
+ const last=words[k-1]||"";const tail=/[,.;:!?]$/.test(last)?last.slice(-1):"";
+ out.push(String(n)+(dec?"."+dec:"")+tail)}
+return out.join(" ").replace(/\b(a|one|1)\s+half\b/gi,"0.5").replace(/\bhalf\b/gi,"0.5").replace(/\b(a|one|1)\s+quarter\b/gi,"0.25").replace(/\b(\d+(?:\.\d+)?)\s+thousand\b/gi,(m,a)=>String(+a*1000)).replace(/\s+equals\s+/gi," = ").replace(/\s+percent\b/gi,"%").trim()};
 const ansText=(q)=>{if(q.type!=="mc"||!q.options)return q.a;const op=Array.isArray(q.options)?q.options:Object.values(q.options||{});return q.a+". "+(op[["A","B","C","D","E"].indexOf(q.a)]||q.a)};
 // Explanations live in explanations.js (window.EXPLAIN, keyed by question id).
 // Kept out of Firebase on purpose: no schema change, no migration, zero risk to stored progress.
@@ -5450,7 +5482,7 @@ const gap=10+Math.floor(Math.random()*6);
 setDk(d=>{const nd=[...d];nd.splice(Math.min(nd.length,ix+gap+1),0,q);return nd;});}}
 clearTimeout(ref.current);setFb({ua,ok});};
 const submit=()=>{if(fb)return;const q=dk[ix];let ua="",ok=false;
-if(q.type==="mc"&&q.options){ua=mc||"—";ok=mc===q.a}else{ua=typed.trim()||"—";const cl=s=>s.toLowerCase().replace(/[^a-z0-9\s]/g,"").trim(),uc=cl(ua),ac=cl(q.a),mn=s=>s.toLowerCase().replace(/[^a-z0-9+\-*/=.]/g,"").replace(/^=/,""),un=mn(ua),an=mn(q.a),eqn=s=>s.toLowerCase().replace(/[−–—]/g,"-").replace(/\([^)]*\)/g,"").replace(/\s+/g,"").replace(/^[a-z]{1,3}=/,""),ue=eqn(ua),ae=eqn(q.a);if(keyNums(q.a).length<2&&/^-?[0-9.]+$/.test(an)){ok=un.length>0&&parseFloat(un)===parseFloat(an)}else{const bare=q.a.replace(/\([^)]*\)/g,"").replace(/[−–—]/g,"-").trim();if(/^[+\-]?\d+(?:\.\d+)?$/.test(bare)){let tgt=parseFloat(bare);if(tgt>=0&&/minus|negative/i.test(q.a))tgt=-Math.abs(tgt);const uv=parseFloat(ua.replace(/[−–—]/g,"-").replace(/[^0-9.\-]/g,""));ok=!isNaN(uv)&&uv===tgt;}else{ok=uc.length>0&&(uc===ac||uc.replace(/\s+/g,"")===ac.replace(/\s+/g,"")||(ue.length>0&&ue===ae)||(un===an&&un.length>0&&keyNums(q.a).length<2)||(uc.length>2&&(ac.includes(uc)||uc.includes(ac))));if(!ok&&keyNums(q.a).length<2&&/^-?[0-9.]+$/.test(un)&&/^-?[0-9.]/.test(an))ok=parseFloat(un)===parseFloat(an);if(!ok)ok=ac.split(" ").filter(w=>w.length>3).some(w=>uc.includes(w));if(!ok){const stem=w=>w.replace(/(ies)$/,"y").replace(/(sses|shes|ches|xes)$/,m=>m.slice(0,-2)).replace(/([^s])s$/,"$1");const us=uc.split(/\s+/).map(stem);ok=ac.split(/\s+/).filter(w=>w.length>3).some(w=>us.includes(stem(w)))}}}if(ok&&keyNums(q.a).length>=2&&uc!==ac&&!/[a-z]{4,}/.test(cl(q.a.replace(/\([^)]*\)/g,""))))ok=false;if(!ok)ok=extraMatch(ua,q);if(ok&&(usesOpposite(ua,q.a)||dirConflict(ua,q.a)))ok=false;}
+if(q.type==="mc"&&q.options){ua=mc||"—";ok=mc===q.a}else{ua=typed.trim()||"—";ok=gradeTyped(ua,q);if(!ok){const nu=numWords(ua),na=numWords(q.a);if(nu!==ua||na!==q.a)ok=gradeTyped(nu,{...q,a:na})}}
 record(ua,ok)};
 const pass=()=>{if(fb)return;record("(passed)",false)};
 const next=()=>{setFb(null);if(ix+1>=dk.length)setPh("done");else{setIx(i=>i+1);setTyped("");setMc(null);setTm(15)}};
