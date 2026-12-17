@@ -4779,7 +4779,7 @@ r.named.on("value",s=>{const v=s.val();if(v){const a=Array.isArray(v)?v:Object.v
     return {name:sess.name,qids};
   });
   setNamedRaw(normalized);}});
-r.hist.on("value",s=>{const v=s.val();if(v){const a=Array.isArray(v)?v:Object.values(v);setHist(a);}setHistLoaded(true);},()=>setHistLoaded(false));
+r.hist.on("value",s=>{const v=s.val();if(v){const a=Array.isArray(v)?v.map((e,i)=>e&&typeof e==="object"?{...e,_k:String(i)}:e):Object.entries(v).map(([k,e])=>e&&typeof e==="object"?{...e,_k:k}:e);setHist(a);}setHistLoaded(true);},()=>setHistLoaded(false));
 r.bugReports.on("value",s=>{const out=[];s.forEach(ch=>{out.push({_key:ch.key,...ch.val()})});setBugReports(out);});
 r.auditApprovals.on("value",s=>setAuditApprovals(s.val()||{}));
 
@@ -4966,7 +4966,7 @@ ${tab==="openstax"&&html`<${TopicDrill} key="openstax" startCat="OpenStax" train
 ${tab==="quickmath"&&html`<${QuickMath} players=${activePlayers} addH=${addH} initialPlayer=${activeStudent}/>`}
 ${tab==="blitz"&&html`<${GraphBlitz} players=${activePlayers} initialPlayer=${activeStudent}/>`}
 ${tab==="challenge"&&html`<${Challenges} players=${activePlayers} allQs=${allQs} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} isCoach=${coach}/>`}
-${tab==="missed"&&html`<${MissedDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} addH=${addH} addFlash=${addFlash} addBug=${addBug} onBack=${()=>setTab("practice")} initialPlayer=${activeStudent}/>`}
+${tab==="missed"&&html`<${MissedDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} addH=${addH} addFlash=${addFlash} addBug=${addBug} onBack=${()=>setTab("practice")} initialPlayer=${activeStudent} isCoach=${coach}/>`}
 ${tab==="facts"&&html`<${FactCards}/>`}
 ${tab==="jeopardy"&&html`<${JeopardyBoard} qs=${allQs} players=${activePlayers} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
 ${tab==="dash"&&coach&&html`<${CoachDash} players=${activePlayers} hist=${hist} trainQs=${trainQs} assessQs=${assessQs} named=${named}/>`}
@@ -5368,8 +5368,8 @@ ${flip&&html`<div class="fu" style=${{display:"flex",gap:10,marginTop:16}}>
 // modes. Source of truth is the Firebase attempt history (not the per-device
 // flash pile), so it follows the student and spans Training/Check-In/Topic Drill.
 // A question clears once their correct count catches up to their wrong count.
-function MissedDrill({trainQs,assessQs,players,hist,addH,addFlash,addBug,onBack,initialPlayer}){
-const[who,setWho]=useState(initialPlayer||null);
+function MissedDrill({trainQs,assessQs,players,hist,addH,addFlash,addBug,onBack,initialPlayer,isCoach}){
+const[who,setWho]=useState(initialPlayer||null);const[fixOpen,setFixOpen]=useState(false);const[fixErr,setFixErr]=useState("");
 const allQs=useMemo(()=>{const u={};[...trainQs,...assessQs,...OKC_DRILL].forEach(q=>{if(q&&q.id&&!u[q.id])u[q.id]=q});return Object.values(u)},[trainQs,assessQs]);
 const missedFor=(name)=>{const st={};hist.forEach(h=>{if(h.player!==name||!h.qid)return;const s=st[h.qid]||(st[h.qid]={c:0,w:0});if(h.correct)s.c++;else s.w++});const ids=new Set(Object.keys(st).filter(id=>(st[id].w||0)>(st[id].c||0)));return allQs.filter(q=>ids.has(q.id))};
 if(!who){
@@ -5388,9 +5388,21 @@ if(!missed.length)return html`<div class="fu">
   <div style=${{textAlign:"center",padding:"44px 16px"}}><div style=${{fontSize:44,marginBottom:8}}>🎉</div>
   <h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:6}}>Nothing to review</h2>
   <p style=${{fontSize:16,color:"#625b54"}}>${who} has no outstanding missed questions. Anything missed in Training, Check-In, or Topic Drill will collect here.</p></div></div>`;
-return html`<${Assess} qs=${missed} players=${[who]} initialPlayer=${who} named=${[]} addH=${addH} addFlash=${addFlash} addBug=${addBug}
+// Coach only: mark a miss as right when the grader was wrong. Updates that player's wrong
+// history entries for the question (correct:true, full points, coachFixed time).
+const markRight=q=>{const es=hist.filter(h=>h&&h._k&&h.player===who&&h.qid===q.id&&!h.correct);if(!es.length){setFixErr("Could not find those history entries.");return}
+Promise.all(es.map(h=>db.ref("hist/"+h._k).update({correct:true,pts:q.pts||h.pts||0,coachFixed:Date.now()}))).catch(e=>setFixErr("Could not save: "+e.message))};
+const fixPanel=isCoach&&html`<div style=${{background:"#ffffff",border:"1px solid #e3ddd2",borderRadius:6,padding:"12px 16px",marginBottom:14}}>
+  <button onClick=${()=>setFixOpen(!fixOpen)} style=${{padding:"8px 12px",borderRadius:6,fontSize:15,fontWeight:800,background:"#f8f6f1",border:"1px solid #d3ccc0",color:"#383330"}}>${fixOpen?"Hide grading fixes":"Coach: fix grading errors for "+who}</button>
+  ${fixOpen&&html`<p style=${{fontSize:14,color:"#625b54",margin:"8px 0"}}>Tap "Mark right" on any question that was graded wrong by mistake. It changes ${who}'s history for that question to correct and removes it from this list.</p>
+  ${fixErr&&html`<p role="alert" style=${{color:"#b91c1c",fontWeight:700}}>${fixErr}</p>`}
+  ${missed.map(q=>html`<div key=${q.id} style=${{display:"flex",gap:10,alignItems:"center",borderTop:"1px solid #efebe3",padding:"8px 0"}}>
+    <div style=${{flex:1}}><div style=${{fontSize:15,fontWeight:700}}>${q.q}</div><div style=${{fontSize:14,color:"#166534"}}>Answer: ${ansText(q)}</div></div>
+    <button onClick=${()=>markRight(q)} style=${{padding:"8px 12px",borderRadius:6,fontSize:14,fontWeight:800,background:"#16a34a",color:"#ffffff",whiteSpace:"nowrap"}}>Mark right</button></div>`)}`}
+</div>`;
+return html`<div>${fixPanel}<${Assess} key=${who} qs=${missed} players=${[who]} initialPlayer=${who} named=${[]} addH=${addH} addFlash=${addFlash} addBug=${addBug}
   title=${"🎯 "+who+" · Missed Questions"} subtitle=${missed.length+" to review · get one right to clear it"}
-  startLabel="Start Review" onBack=${()=>setWho(null)}/>`;
+  startLabel="Start Review" onBack=${()=>setWho(null)}/></div>`;
 }
 
 // Opposite-word guard for typed answers. The lenient matcher below can accept "elastic" for
