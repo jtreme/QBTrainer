@@ -5813,24 +5813,24 @@ const qmGen0=type=>{
     return {...base,q:`TC = ${F} + ${v}Q + ${qmN(w)}Q². What is marginal cost at Q = ${Q}?`,
       fields:[{label:"MC =",ans:MC}],
       steps:`MC is the derivative of TC: MC = ${v} + ${qmN(2*w)}Q = ${v} + ${qmN(2*w)}(${Q}) = ${qmN(MC)}. Fixed cost (${F}) drops out.`};}
-  if(type==="mono"){const b=qmPick([0.5,1,2,3]),c=qmRi(5,30),Q=qmRi(5,30),a=c+2*b*Q,P=a-b*Q;
+  if(type==="mono"){const b=qmPick([1,2]),c=qmPick([5,10,15,20]),Q=qmPick([5,10,15,20]),a=c+2*b*Q,P=a-b*Q;
     return {...base,q:`A monopolist faces P = ${qmN(a)} − ${qmN(b)}Q and has constant MC = ${c}. Find the profit-maximizing quantity and price.`,
       fields:[{label:"Q =",ans:Q},{label:"P =",ans:P}],
       steps:`MR = ${qmN(a)} − ${qmN(2*b)}Q. Set MR = MC: ${qmN(a)} − ${qmN(2*b)}Q = ${c} → Q = ${Q}. Price comes from demand: P = ${qmN(a)} − ${qmN(b)}(${Q}) = ${qmN(P)}.`};}
-  if(type==="comp"){const w=qmPick([0.5,1,2]),v=qmRi(2,20),Q=qmRi(5,30),P=v+2*w*Q,F=qmRi(5,30)*10;
+  if(type==="comp"){const w=qmPick([0.5,1,2]),v=qmPick([5,10,15,20]),Q=qmPick([5,10,15,20]),P=v+2*w*Q,F=qmRi(5,30)*10;
     return {...base,q:`A perfectly competitive firm sells at P = ${qmN(P)}. Its TC = ${F} + ${v}Q + ${qmN(w)}Q². How many units maximize profit?`,
       fields:[{label:"Q =",ans:Q}],
       steps:`Set P = MC. MC = ${v} + ${qmN(2*w)}Q, so ${qmN(P)} = ${v} + ${qmN(2*w)}Q → Q = ${Q}.`};}
-  if(type==="cost"){const k=qmRi(1,4),Q=qmRi(2,20);
+  if(type==="cost"){const k=qmRi(1,4),Q=qmPick([2,3,4,5,6,8,10,20]);
     if(k===1){const ATC=qmRi(5,60),TC=ATC*Q;return {...base,q:`ATC is $${ATC} at Q = ${Q}. What is total cost?`,fields:[{label:"TC = $",ans:TC}],steps:`TC = ATC × Q = ${ATC} × ${Q} = ${TC}.`};}
     if(k===2){const ATC=qmRi(5,50),TC=ATC*Q;return {...base,q:`Total cost is $${TC} at Q = ${Q}. What is average total cost?`,fields:[{label:"ATC = $",ans:ATC}],steps:`ATC = TC ÷ Q = ${TC} ÷ ${Q} = ${ATC}.`};}
     if(k===3){const AFC=qmRi(2,40),F=AFC*Q;return {...base,q:`Fixed cost is $${F}. What is average fixed cost at Q = ${Q}?`,fields:[{label:"AFC = $",ans:AFC}],steps:`AFC = FC ÷ Q = ${F} ÷ ${Q} = ${AFC}.`};}
     const AVC=qmRi(5,40),AFC=qmRi(2,30),F=AFC*Q;return {...base,q:`At Q = ${Q}, AVC is $${AVC} and fixed cost is $${F}. What is ATC?`,fields:[{label:"ATC = $",ans:AVC+AFC}],steps:`AFC = ${F} ÷ ${Q} = ${AFC}. ATC = AVC + AFC = ${AVC} + ${AFC} = ${AVC+AFC}.`};}
-  if(type==="profit"){const P=qmRi(10,80),ATC=qmRi(Math.max(5,P-30),P+15),Q=qmRi(5,50),pr=(P-ATC)*Q;
+  if(type==="profit"){const Q=qmPick([2,3,4,5,6,10,20,25,50,100]),d=Q<=10?qmPick([-8,-6,-5,-4,-3,-2,2,3,4,5,6,7,8,9,10,12,15]):qmPick([-4,-2,2,3,4,5,6,8,10]),P=qmRi(20,80),ATC=P-d,pr=(P-ATC)*Q;
     return {...base,q:`A firm sells ${Q} units at P = $${P}. ATC at that output is $${ATC}. What is economic profit? Use a minus sign for a loss.`,
       fields:[{label:"Profit = $",ans:pr}],
       steps:`Profit = (P − ATC) × Q = (${P} − ${ATC}) × ${Q} = ${qmMoney(pr)}.`};}
-  if(type==="ceiling"){const P=qmRi(6,20),b=qmRi(1,6),d=qmRi(1,6),Q=qmRi(Math.max(20,d*P),90),a=Q+b*P,c=Q-d*P,k=qmRi(1,Math.min(5,P-2)),Pc=P-k,Qd=a-b*Pc,Qs=c+d*Pc;
+  if(type==="ceiling"){const Pc=qmPick([2,4,5,10]),k=qmRi(1,4),P=Pc+k,b=qmPick([1,2,3]),d=qmPick([1,2,3]),Q=qmPick([50,60,70,80,90,100]),a=Q+b*P,c=Q-d*P,Qd=a-b*Pc,Qs=c+d*Pc;
     return {...base,q:`Qd = ${a} − ${b}P and Qs = ${qmLin(c,d,"P")}. A price ceiling is set at $${Pc}. How large is the shortage?`,
       fields:[{label:"Shortage =",ans:Qd-Qs}],
       steps:`At P = ${Pc}: Qd = ${a} − ${b}(${Pc}) = ${Qd} and Qs = ${qmLin(c,d,"P").replace("P","("+Pc+")")} = ${Qs}. Shortage = ${Qd} − ${Qs} = ${Qd-Qs}.`};}
