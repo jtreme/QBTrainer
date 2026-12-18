@@ -124,7 +124,7 @@ button[aria-pressed="true"]:before{content:"\2713\00a0";font-weight:800}
 <script>
 /* Update check: if a newer version of this page is on the server, reload once to get it.
    Reads only this page's own file. No tracking. */
-window.APP_VERSION="v202612172325";
+window.APP_VERSION="v202612172329";
 (function(){try{fetch(location.pathname+"?nocache="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VERSION="([^"]+)"/);if(!m||m[1]===window.APP_VERSION)return;
 let tried=null;try{tried=sessionStorage.getItem("qbReloadTried")}catch(e){}
 if(tried===m[1])return;try{sessionStorage.setItem("qbReloadTried",m[1])}catch(e){}
@@ -5625,8 +5625,23 @@ const missedAll=missedFor(who);
 const groupOf=q=>q.src==="OpenStax 3e"?"OpenStax Graph Recognition":(CATS.includes(q.cat)?q.cat:"Other");
 const GROUP_ORDER=[...CATS,"OpenStax Graph Recognition","Other"];
 const counts={};missedAll.forEach(q=>{const g=groupOf(q);counts[g]=(counts[g]||0)+1});
+// Coach only: mark a miss as right when the grader was wrong. Updates that player's wrong
+// history entries for the question (correct:true, full points, coachFixed time).
+const markRight=q=>{const es=hist.filter(h=>h&&h._k&&h.player===who&&h.qid===q.id&&!h.correct);if(!es.length){setFixErr("Could not find those history entries.");return}
+Promise.all(es.map(h=>db.ref("hist/"+h._k).update({correct:true,pts:q.pts||h.pts||0,coachFixed:Date.now()}))).catch(e=>setFixErr("Could not save: "+e.message))};
+const fixPanelFor=list=>!isCoach?null:html`<div style=${{background:"#ffffff",border:"1px solid #e3ddd2",borderRadius:6,padding:"12px 16px",marginBottom:14}}>
+  <button onClick=${()=>setFixOpen(!fixOpen)} style=${{padding:"8px 12px",borderRadius:6,fontSize:15,fontWeight:800,background:"#f8f6f1",border:"1px solid #d3ccc0",color:"#383330"}}>${fixOpen?"Hide grading fixes":"Coach: fix grading errors for "+who}</button>
+  ${fixOpen&&html`<p style=${{fontSize:14,color:"#625b54",margin:"8px 0"}}>Tap "Mark right" on any question that was graded wrong by mistake. It changes ${who}'s history for that question to correct and removes it from this list.</p>
+  ${fixErr&&html`<p role="alert" style=${{color:"#b91c1c",fontWeight:700}}>${fixErr}</p>`}
+  ${GROUP_ORDER.filter(g=>list.some(q=>groupOf(q)===g)).map(g=>html`<div key=${g} class="m" style=${{fontSize:15,fontWeight:800,color:CC[g]||"#232020",marginTop:12}}>${g}</div>${list.filter(q=>groupOf(q)===g).map(q=>html`<div key=${q.id} style=${{display:"flex",gap:10,alignItems:"center",borderTop:"1px solid #efebe3",padding:"8px 0"}}>
+    <div style=${{flex:1}}><div style=${{fontSize:15,fontWeight:700}}>${q.q}</div><div style=${{fontSize:14,color:"#166534"}}>Key: ${ansText(q)}</div>
+    ${(()=>{const wr=hist.filter(h=>h&&h.player===who&&h.qid===q.id&&!h.correct).sort((a,b)=>(b.ts||0)-(a.ts||0));const typed=[...new Set(wr.map(h=>h.ans).filter(Boolean))];
+      return html`<div style=${{fontSize:14,color:"#991b1b"}}>${typed.length?(who+" answered: "+typed.join(" · ")):"Answer not saved (missed before Dec 17, when answers started being saved)"}</div>`})()}</div>
+    <button onClick=${()=>markRight(q)} style=${{padding:"8px 12px",borderRadius:6,fontSize:14,fontWeight:800,background:"#16a34a",color:"#ffffff",whiteSpace:"nowrap"}}>Mark right</button></div>`)}`)}`}
+</div>`;
 if(missedAll.length&&!mcat){return html`<div class="fu">
   <button onClick=${()=>setWho(null)} class="secondary-btn" style=${{marginBottom:12}}>← Back</button>
+  ${fixPanelFor(missedAll)}
   <h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:6}}>🎯 ${who} · Missed Questions</h2>
   <p style=${{fontSize:16,color:"#625b54",marginBottom:14}}>${missedAll.length} to review. Pick one category to work on, or review them all.</p>
   <div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:8}}>
@@ -5639,21 +5654,7 @@ if(!missed.length)return html`<div class="fu">
   <div style=${{textAlign:"center",padding:"44px 16px"}}><div style=${{fontSize:44,marginBottom:8}}>🎉</div>
   <h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:6}}>Nothing to review</h2>
   <p style=${{fontSize:16,color:"#625b54"}}>${who} has no outstanding missed questions. Anything missed in Training, Check-In, or Topic Drill will collect here.</p></div></div>`;
-// Coach only: mark a miss as right when the grader was wrong. Updates that player's wrong
-// history entries for the question (correct:true, full points, coachFixed time).
-const markRight=q=>{const es=hist.filter(h=>h&&h._k&&h.player===who&&h.qid===q.id&&!h.correct);if(!es.length){setFixErr("Could not find those history entries.");return}
-Promise.all(es.map(h=>db.ref("hist/"+h._k).update({correct:true,pts:q.pts||h.pts||0,coachFixed:Date.now()}))).catch(e=>setFixErr("Could not save: "+e.message))};
-const fixPanel=!isCoach?null:html`<div style=${{background:"#ffffff",border:"1px solid #e3ddd2",borderRadius:6,padding:"12px 16px",marginBottom:14}}>
-  <button onClick=${()=>setFixOpen(!fixOpen)} style=${{padding:"8px 12px",borderRadius:6,fontSize:15,fontWeight:800,background:"#f8f6f1",border:"1px solid #d3ccc0",color:"#383330"}}>${fixOpen?"Hide grading fixes":"Coach: fix grading errors for "+who}</button>
-  ${fixOpen&&html`<p style=${{fontSize:14,color:"#625b54",margin:"8px 0"}}>Tap "Mark right" on any question that was graded wrong by mistake. It changes ${who}'s history for that question to correct and removes it from this list.</p>
-  ${fixErr&&html`<p role="alert" style=${{color:"#b91c1c",fontWeight:700}}>${fixErr}</p>`}
-  ${missed.map(q=>html`<div key=${q.id} style=${{display:"flex",gap:10,alignItems:"center",borderTop:"1px solid #efebe3",padding:"8px 0"}}>
-    <div style=${{flex:1}}><div style=${{fontSize:15,fontWeight:700}}>${q.q}</div><div style=${{fontSize:14,color:"#166534"}}>Key: ${ansText(q)}</div>
-    ${(()=>{const wr=hist.filter(h=>h&&h.player===who&&h.qid===q.id&&!h.correct).sort((a,b)=>(b.ts||0)-(a.ts||0));const typed=[...new Set(wr.map(h=>h.ans).filter(Boolean))];
-      return html`<div style=${{fontSize:14,color:"#991b1b"}}>${typed.length?(who+" answered: "+typed.join(" · ")):"Answer not saved (missed before Dec 17, when answers started being saved)"}</div>`})()}</div>
-    <button onClick=${()=>markRight(q)} style=${{padding:"8px 12px",borderRadius:6,fontSize:14,fontWeight:800,background:"#16a34a",color:"#ffffff",whiteSpace:"nowrap"}}>Mark right</button></div>`)}`}
-</div>`;
-return html`<div>${fixPanel}<${Assess} key=${who+":"+mcat} qs=${missed} players=${[who]} initialPlayer=${who} named=${[]} addH=${addH} addFlash=${addFlash} addBug=${addBug}
+return html`<div><${Assess} key=${who+":"+mcat} qs=${missed} players=${[who]} initialPlayer=${who} named=${[]} addH=${addH} addFlash=${addFlash} addBug=${addBug}
   title=${"🎯 "+who+" · Missed Questions"+(mcat&&mcat!=="All"?" · "+mcat:"")} subtitle=${missed.length+" to review · get one right to clear it"}
   startLabel="Start Review" onBack=${()=>setMcat(null)}/></div>`;
 }
