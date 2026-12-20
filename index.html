@@ -124,7 +124,7 @@ button[aria-pressed="true"]:before{content:"\2713\00a0";font-weight:800}
 <script>
 /* Update check: if a newer version of this page is on the server, reload once to get it.
    Reads only this page's own file. No tracking. */
-window.APP_VERSION="v202612192233";
+window.APP_VERSION="v202612192236";
 (function(){try{fetch(location.pathname+"?nocache="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VERSION="([^"]+)"/);if(!m||m[1]===window.APP_VERSION)return;
 let tried=null;try{tried=sessionStorage.getItem("qbReloadTried")}catch(e){}
 if(tried===m[1])return;try{sessionStorage.setItem("qbReloadTried",m[1])}catch(e){}
@@ -5196,7 +5196,7 @@ ${tab==="today"&&html`<${Today} players=${activePlayers} hist=${hist} flash=${fl
 ${tab==="practice"&&html`<${PracticeHome} trainQs=${trainQs} assessQs=${assessQs} named=${named} flash=${flash} setTab=${setTab} activeStudent=${activeStudent} recommendation=${recommendation}/>`}
 ${["train","flash","assess","topics","openstax","quickmath","blitz","challenge"].includes(tab)&&html`<button onClick=${()=>setTab("practice")} className="secondary-btn" style=${{marginBottom:12}}>← Practice menu</button>`}
 ${tab==="train"&&html`<${Train} qs=${trainQs} players=${activePlayers} addH=${addH} addBug=${addBug} initialPlayer=${activeStudent}/>`}
-${tab==="flash"&&html`<${Flash} qs=${[...trainQs,...assessQs]} prog=${flash} setProg=${setFlash} addBug=${addBug}/>`}
+${tab==="flash"&&html`<${Flash} qs=${[...trainQs,...assessQs]} prog=${flash} setProg=${setFlash} addBug=${addBug} players=${activePlayers} addH=${addH} initialPlayer=${activeStudent}/>`}
 ${tab==="assess"&&html`<${Assess} qs=${assessQs} players=${activePlayers} addH=${addH} named=${named} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
 ${tab==="topics"&&html`<${TopicDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
 ${tab==="openstax"&&html`<${TopicDrill} key="openstax" startCat="OpenStax" trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
@@ -5539,8 +5539,8 @@ ${sa&&!ans&&html`<button onClick=${nx} style=${{width:"100%",marginTop:8,backgro
 }
 
 // ═══ FLASHCARDS ═══
-function Flash({qs,prog,setProg,addBug}){
-const[cat,setCat]=useState("All");
+function Flash({qs,prog,setProg,addBug,players=[],addH,initialPlayer}){
+const[cat,setCat]=useState("All");const[pl,setPl]=useState(initialPlayer||"");
 const[dk,setDk]=useState([]);const[ix,setIx]=useState(0);
 const[flip,setFlip]=useState(false);const[on,setOn]=useState(false);
 const[side,setSide]=useState("question");
@@ -5548,7 +5548,7 @@ const go=()=>{let p=cat==="All"?[...qs]:qs.filter(q=>q.cat===cat);
 p=p.map(q=>{const r=prog[q.id]||{r:0,w:0};return{...q,wt:Math.max(.1,1+r.w*2-r.r*.5)}}).sort((a,b)=>b.wt-a.wt).slice(0,30);
 for(let i=p.length-1;i>0;i--){const j=0|Math.random()*(i+1);if(Math.random()<.3)[p[i],p[j]]=[p[j],p[i]];}
 if(p.length){setDk(p);setIx(0);setFlip(false);setOn(true);}};
-const mark=(ok)=>{const q=dk[ix];setProg(p=>({...p,[q.id]:{r:(p[q.id]?.r||0)+(ok?1:0),w:(p[q.id]?.w||0)+(ok?0:1)}}));
+const mark=(ok)=>{const q=dk[ix];if(addH&&pl)addH({player:pl,qid:q.id,q:q.q,cat:q.cat,topic:getTopic(q),pts:ok?q.pts:0,correct:ok,mode:"review",ans:ok?"(self-marked: got it)":"(self-marked: missed)"});setProg(p=>({...p,[q.id]:{r:(p[q.id]?.r||0)+(ok?1:0),w:(p[q.id]?.w||0)+(ok?0:1)}}));
 if(ix+1>=dk.length){setOn(false);return;}setIx(i=>i+1);setFlip(false)};
 
 if(!on)return html`<div class="fu">
@@ -5562,7 +5562,8 @@ ${CATS.map(c=>{const n=qs.filter(q=>q.cat===c).length;return n?html`<button onCl
   <span class="m" style=${{fontSize:14,fontWeight:900,color:"#383330",marginRight:2}}>Choose what appears first:</span>
   ${[{v:"question",l:"Question first"},{v:"answer",l:"Answer first"}].map(o=>html`<button onClick=${()=>setSide(o.v)} aria-pressed=${side===o.v} style=${{padding:"8px 14px",borderRadius:999,fontSize:14,fontWeight:800,cursor:"pointer",background:side===o.v?"#232020":"#efebe3",color:side===o.v?"#fff":"#4d4742",border:"1px solid "+(side===o.v?"#232020":"#e3ddd2")}}>${o.l}</button>`)}
 </div>
-<button onClick=${go} style=${{background:"linear-gradient(135deg,#232020,#1c1a18)",color:"white",padding:"12px 32px",borderRadius:6,fontWeight:700}}>Start Drill</button>
+${players.length>0&&html`<label class="m" style=${{fontSize:16,fontWeight:700,color:"#232020",display:"block",marginBottom:6}}>WHO ARE YOU?</label><div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6,marginBottom:16}}>${players.map(p=>html`<button key=${p} onClick=${()=>setPl(p)} style=${{padding:12,borderRadius:6,fontSize:16,fontWeight:pl===p?700:500,background:pl===p?"#232020":"#ffffff",border:"2px solid "+(pl===p?"#232020":"#e3ddd2"),color:pl===p?"#ffffff":"#1f1d1b"}}>${p}</button>`)}</div>`}
+<button onClick=${go} disabled=${players.length>0&&!pl} style=${{background:players.length>0&&!pl?"#e3ddd2":"linear-gradient(135deg,#232020,#1c1a18)",color:players.length>0&&!pl?"#625b54":"white",padding:"12px 32px",borderRadius:6,fontWeight:700}}>Start Drill</button>
 </div>`}</div>`;
 
 const cur=dk[ix];
