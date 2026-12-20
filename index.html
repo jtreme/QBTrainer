@@ -124,7 +124,7 @@ button[aria-pressed="true"]:before{content:"\2713\00a0";font-weight:800}
 <script>
 /* Update check: if a newer version of this page is on the server, reload once to get it.
    Reads only this page's own file. No tracking. */
-window.APP_VERSION="v202612192243";
+window.APP_VERSION="v202612192248";
 (function(){try{fetch(location.pathname+"?nocache="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VERSION="([^"]+)"/);if(!m||m[1]===window.APP_VERSION)return;
 let tried=null;try{tried=sessionStorage.getItem("qbReloadTried")}catch(e){}
 if(tried===m[1])return;try{sessionStorage.setItem("qbReloadTried",m[1])}catch(e){}
@@ -5204,6 +5204,7 @@ ${tab==="assess"&&html`<${Assess} qs=${assessQs} players=${activePlayers} addH=$
 ${tab==="topics"&&html`<${TopicDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
 ${tab==="openstax"&&html`<${TopicDrill} key="openstax" startCat="OpenStax" trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
 ${tab==="quickmath"&&html`<${QuickMath} players=${activePlayers} addH=${addH} initialPlayer=${activeStudent}/>`}
+${tab==="learn"&&html`<${LearnQuiz} allQs=${allQs} players=${activePlayers} hist=${hist} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} onBack=${()=>setTab("practice")}/>`}
 ${tab==="blitz"&&html`<${GraphBlitz} addH=${addH} players=${activePlayers} initialPlayer=${activeStudent}/>`}
 ${tab==="challenge"&&html`<${Challenges} players=${activePlayers} allQs=${allQs} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} isCoach=${coach}/>`}
 ${tab==="missed"&&html`<${MissedDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} addH=${addH} addFlash=${addFlash} addBug=${addBug} onBack=${()=>setTab("practice")} initialPlayer=${activeStudent} isCoach=${coach}/>`}
@@ -5349,6 +5350,7 @@ return html`<div className="fu">
       <button onClick=${()=>setTab("today")} className="secondary-btn">← Back to Today</button>
     </div>
     <div className="practice-grid">
+      ${tile("📖","Learn & Quiz","New to marketing, management or finance? Study 10 questions with answers and explanations, then get quizzed on the same 10.","Learn first, then quiz",()=>setTab("learn"),"#16a34a")}
       ${tile("🧭","Topic Drill",recommendation&&activeStudent?("Recommended for "+activeStudent+": "+recommendation.topic+". Pick it below or choose another focused area."):"Pick a subject, then drill one focused area at a time, such as Elasticity, GDP, Policy, Management, or Quantitative methods.",recommendation&&activeStudent?("Start with "+recommendation.topic):"Best place to start",()=>setTab("topics"),"#0891b2")}
       ${tile("🎯","Missed Questions","Practice only the questions you have answered incorrectly. A question clears after you correct it.","Your personal review pile",()=>setTab("missed"),"#dc2626")}
       ${tile("📊","OpenStax Graph Recognition","400 questions on micro and macro graphs from the OpenStax Principles of Economics textbook. Pick a chapter and work through its graphs.","By chapter",()=>setTab("openstax"),"#cc0000")}
@@ -5857,7 +5859,24 @@ const[sel,setSel]=useState(()=>QM_TOPICS.map(t=>t.id));
 const[ph,setPh]=useState("sel");const[set,setSet]=useState([]);const[ix,setIx]=useState(0);
 const[vals,setVals]=useState([]);const[fb,setFb]=useState(null);const[log,setLog]=useState([]);
 const[tm,setTm]=useState(0);const t0=useRef(0);const ROUND=10,LIMIT=45;
-const start=()=>{if(!pl||!sel.length)return;const s=Array.from({length:ROUND},()=>qmGen(qmPick(sel)));setSet(s);setIx(0);setTm(LIMIT);setVals(s[0].fields.map(()=>""));setFb(null);setLog([]);t0.current=Date.now();setPh("play")};
+const[bests,setBests]=useState({});const[newBest,setNewBest]=useState("");
+useEffect(()=>{const r=db.ref("qmBest");const h=s=>setBests(s.val()||{});r.on("value",h);return()=>r.off("value",h)},[]);
+const allTypes=sel.length===QM_TOPICS.length;
+// Save this player's best round (all problem types only, so rounds are comparable) and fastest single correct answer.
+useEffect(()=>{if(ph!=="done"||!pl||!log.length)return;const okT=log.filter(x=>x.ok),c=okT.length,avg=c?Math.round(okT.reduce((a,x)=>a+x.secs,0)/c*10)/10:null,fast=c?Math.min(...okT.map(x=>x.secs)):null;
+const prev=bests[fbKey(pl)]||{};const rec={...prev,name:pl};let msg=[];
+if(allTypes&&c>0&&(prev.score==null||c>prev.score||(c===prev.score&&avg<prev.avg))){rec.score=c;rec.of=log.length;rec.avg=avg;rec.ts=Date.now();msg.push("New best round!")}
+if(fast!=null&&(prev.fast==null||fast<prev.fast)){rec.fast=fast;msg.push("New fastest answer: "+fast+"s")}
+setNewBest(msg.join(" "));if(msg.length)db.ref("qmBest/"+fbKey(pl)).set(rec).catch(e=>console.error(e))},[ph]);
+const rows=Object.values(bests).filter(b=>b&&players.includes(b.name));
+const roundBoard=rows.filter(b=>b.score!=null).sort((a,b)=>b.score-a.score||a.avg-b.avg).slice(0,5);
+const fastBoard=rows.filter(b=>b.fast!=null).sort((a,b)=>a.fast-b.fast).slice(0,5);
+const boardView=html`<div style=${{display:"grid",gap:12,marginTop:16,textAlign:"left"}}>
+<div style=${{background:"#ffffff",border:"1px solid #e3ddd2",borderRadius:6,padding:"12px 16px"}}><div class="m" style=${{fontSize:15,fontWeight:800,color:"#d97706",marginBottom:4}}>🏆 BEST ROUNDS</div><div style=${{fontSize:13,color:"#625b54",marginBottom:6}}>Most right out of ${ROUND}, ties go to the faster average. All problem types only.</div>
+${roundBoard.length?roundBoard.map((b,i)=>html`<div key=${b.name} style=${{display:"flex",justifyContent:"space-between",padding:"6px 0",fontSize:16,borderTop:i?"1px solid #efebe3":"none"}}><span>${i+1}. ${b.name}</span><span style=${{fontWeight:800}}>${b.score}/${b.of||ROUND} · ${b.avg}s avg</span></div>`):html`<p style=${{fontSize:15,color:"#625b54",margin:0}}>No rounds yet. Set the first one.</p>`}</div>
+<div style=${{background:"#ffffff",border:"1px solid #e3ddd2",borderRadius:6,padding:"12px 16px"}}><div class="m" style=${{fontSize:15,fontWeight:800,color:"#d97706",marginBottom:4}}>⚡ FASTEST CORRECT ANSWER</div><div style=${{fontSize:13,color:"#625b54",marginBottom:6}}>Quickest single problem solved right.</div>
+${fastBoard.length?fastBoard.map((b,i)=>html`<div key=${b.name} style=${{display:"flex",justifyContent:"space-between",padding:"6px 0",fontSize:16,borderTop:i?"1px solid #efebe3":"none"}}><span>${i+1}. ${b.name}</span><span style=${{fontWeight:800}}>${b.fast}s</span></div>`):html`<p style=${{fontSize:15,color:"#625b54",margin:0}}>No times yet.</p>`}</div></div>`;
+const start=()=>{if(!pl||!sel.length)return;const s=Array.from({length:ROUND},()=>qmGen(qmPick(sel)));setSet(s);setIx(0);setTm(LIMIT);setVals(s[0].fields.map(()=>""));setFb(null);setLog([]);setNewBest("");t0.current=Date.now();setPh("play")};
 useEffect(()=>{if(ph!=="play"||fb)return;if(tm<=0){check(true);return}const t=setTimeout(()=>setTm(x=>x-1),1e3);return()=>clearTimeout(t)},[ph,fb,tm]);
 const cur=set[ix];
 const check=(timeout)=>{if(fb||!cur)return;const res=cur.fields.map((f,i)=>qmOk(qmNum(vals[i]),f.ans));const ok=res.every(Boolean)&&!timeout;const secs=Math.round((Date.now()-t0.current)/100)/10;
@@ -5874,17 +5893,19 @@ ${!initialPlayer&&html`<label class="m" style=${{fontSize:16,fontWeight:700,colo
 <label class="m" style=${{fontSize:16,fontWeight:700,color:"#d97706",display:"block",marginBottom:8}}>PROBLEM TYPES</label>
 <div style=${{display:"flex",flexWrap:"wrap",gap:8,marginBottom:18}}>${chip(sel.length===QM_TOPICS.length,"All types",()=>setSel(sel.length===QM_TOPICS.length?[]:QM_TOPICS.map(t=>t.id)))}${QM_TOPICS.map(t=>chip(sel.includes(t.id),t.label,()=>toggle(t.id)))}</div>
 <button onClick=${start} disabled=${!pl||!sel.length} className="primary-cta" style=${{width:"100%",padding:16,borderRadius:6,fontSize:18,fontWeight:800,background:pl&&sel.length?"#d97706":"#e3ddd2",color:pl&&sel.length?"#ffffff":"#625b54"}}>Start Quick Math</button>
+${!allTypes&&html`<p style=${{fontSize:14,color:"#625b54",marginTop:8,textAlign:"center"}}>Pick All types for your round to count on the Best Rounds board.</p>`}
+${boardView}
 </div>`;
 if(ph==="done"){const c=log.filter(x=>x.ok).length,pts=log.filter(x=>x.ok).reduce((s,x)=>s+x.pts,0),okT=log.filter(x=>x.ok),avg=okT.length?Math.round(okT.reduce((s,x)=>s+x.secs,0)/okT.length*10)/10:null;
 return html`<div class="fu" style=${{maxWidth:500,margin:"0 auto",textAlign:"center"}}>
-<div style=${{fontSize:52}}>${c>=8?"🔥":c>=5?"💪":"📚"}</div><h2 class="m" style=${{fontSize:20,fontWeight:800,color:"#d97706"}}>Quick Math done</h2><p>${pl}</p>
+<div style=${{fontSize:52}}>${c>=8?"🔥":c>=5?"💪":"📚"}</div><h2 class="m" style=${{fontSize:20,fontWeight:800,color:"#d97706"}}>Quick Math done</h2><p>${pl}</p>${newBest&&html`<p style=${{fontSize:17,fontWeight:800,color:"#16a34a"}}>${newBest}</p>`}
 <div style=${{display:"flex",justifyContent:"center",gap:22,margin:"14px 0"}}>
 <div><div class="m" style=${{fontSize:28,fontWeight:800,color:"#10b981"}}>${c}/${log.length}</div><div style=${{fontSize:15,color:"#625b54"}}>correct</div></div>
 <div><div class="m" style=${{fontSize:28,fontWeight:800,color:"#232020"}}>${pts}</div><div style=${{fontSize:15,color:"#625b54"}}>pts</div></div>
 <div><div class="m" style=${{fontSize:28,fontWeight:800,color:"#d97706"}}>${avg===null?"–":avg+"s"}</div><div style=${{fontSize:15,color:"#625b54"}}>avg time when right</div></div></div>
 <div style=${{textAlign:"left",margin:"10px 0 16px"}}>${log.map(x=>html`<div style=${{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid #e3ddd2",fontSize:16}}><span>${x.label}</span><span style=${{fontWeight:800,color:x.ok?"#10b981":"#ef4444"}}>${x.ok?"✓ "+x.secs+"s":"✗"}</span></div>`)}</div>
 <button onClick=${start} style=${{width:"100%",padding:14,borderRadius:6,fontSize:18,fontWeight:800,background:"#d97706",color:"#ffffff",marginBottom:8}}>Another round</button>
-<button onClick=${()=>setPh("sel")} className="secondary-btn" style=${{width:"100%"}}>Change problem types</button></div>`}
+<button onClick=${()=>setPh("sel")} className="secondary-btn" style=${{width:"100%"}}>Change problem types</button>${boardView}</div>`}
 return html`<div class="fu">
 <div style=${{display:"flex",justifyContent:"space-between",marginBottom:8}}><span class="m" style=${{fontSize:17,color:"#625b54"}}>Problem ${ix+1}/${set.length}</span><span class="m" style=${{fontSize:17,fontWeight:700,color:"#10b981"}}>${log.filter(x=>x.ok).length} correct</span></div>
 <div style=${{display:"flex",gap:10,alignItems:"center",marginBottom:12}}><div style=${{flex:1,height:5,background:"#d3ccc0",borderRadius:3}}><div style=${{width:(fb?100:tm/LIMIT*100)+"%",height:"100%",background:fb?(fb.ok?"#10b981":"#ef4444"):(tm<=10?"#ef4444":"#d97706"),borderRadius:3,transition:"width 1s linear"}}/></div>
@@ -5950,6 +5971,49 @@ const BLITZ_GRAPHS=[
   ["CNX_Econ3e_C28_002.jpg","Monetary policy in the loanable funds market","macro"],
   ["CNX_Econ3e_C30_013.jpg","Crowding out (government borrowing raises interest rates)","macro"],
 ].map(([f,name,group])=>({img:"images/openstax/"+f,name,group,tip:BLITZ_TIPS[name]||""}));
+// Learn & Quiz: study 10 questions with their answers and explanations first, then take a quiz
+// on the same 10. For categories a student has not studied yet. Quiz answers record like Check-In.
+function LearnQuiz({allQs,players,hist,addH,addFlash,addBug,initialPlayer,onBack}){
+const[pl,setPl]=useState(initialPlayer||"");const[cat,setCat]=useState(null);const[set,setSet]=useState([]);const[ix,setIx]=useState(0);const[ph,setPh]=useState("pick");const[round,setRound]=useState(0);
+const SIZE=10;
+const bank=useMemo(()=>{const u={};allQs.forEach(q=>{if(q&&q.id&&q.src!=="OpenStax 3e"&&!u[q.id])u[q.id]=q});return Object.values(u)},[allQs]);
+const seen=useMemo(()=>{const st=new Set();hist.forEach(h=>{if(h&&h.player===pl&&h.qid)st.add(h.qid)});return st},[hist,pl]);
+const begin=c=>{const pool=bank.filter(q=>q.cat===c);const fresh=pool.filter(q=>!seen.has(q.id)),old=pool.filter(q=>seen.has(q.id));
+const rank=a=>a.map(q=>({q,k:(explText(q)?0:1)+Math.random()})).sort((x,y)=>x.k-y.k).map(x=>x.q);
+const pick=[...rank(fresh),...rank(old)].slice(0,SIZE);setCat(c);setSet(pick);setIx(0);setRound(r=>r+1);setPh("learn")};
+const btn={padding:"14px 16px",borderRadius:6,fontSize:17,fontWeight:800};
+if(ph==="quiz")return html`<${Assess} key=${"learn:"+round} qs=${[...set].sort(()=>Math.random()-.5)} players=${[pl]} initialPlayer=${pl} named=${[]} addH=${addH} addFlash=${addFlash} addBug=${addBug}
+  title=${"📖 "+cat+" · Quiz"} subtitle=${"The same "+set.length+" questions you just studied, in a new order"} startLabel="Start Quiz" onBack=${()=>setPh("pick")}/>`;
+if(ph==="learn"&&set.length){const q=set[ix];const ops=q.type==="mc"&&q.options?(Array.isArray(q.options)?q.options:Object.values(q.options)):null;const ex=explText(q);
+return html`<div class="fu" style=${{maxWidth:640,margin:"0 auto"}}>
+<button onClick=${()=>setPh("pick")} class="secondary-btn" style=${{marginBottom:12}}>← Categories</button>
+<div style=${{display:"flex",justifyContent:"space-between",marginBottom:8}}><span class="m" style=${{fontSize:17,color:"#625b54"}}>Learn ${ix+1}/${set.length}</span><span class="m" style=${{fontSize:17,fontWeight:800,color:CC[cat]||"#232020"}}>${cat}</span></div>
+<div style=${{background:"#ffffff",border:"1px solid #e3ddd2",borderRadius:6,padding:20,marginBottom:14}}>
+<p style=${{fontSize:19,fontWeight:700,lineHeight:1.5,margin:"0 0 12px"}}>${q.q}</p>${qImg(q)}
+${ops?html`<div style=${{display:"grid",gap:6,margin:"10px 0"}}>${ops.map((o,i)=>{const right="ABCDE"[i]===q.a;return html`<div key=${i} style=${{padding:"10px 12px",borderRadius:6,fontSize:16,fontWeight:right?800:500,background:right?"#dcfce7":"#f8f6f1",border:"2px solid "+(right?"#16a34a":"#e3ddd2"),color:right?"#166534":"#4d4742"}}>${"ABCDE"[i]}. ${o}${right?" ✓":""}</div>`})}</div>`
+:html`<div style=${{padding:"12px 14px",borderRadius:6,background:"#dcfce7",border:"2px solid #16a34a",fontSize:18,fontWeight:800,color:"#166534",margin:"10px 0"}}>Answer: ${q.a}</div>`}
+${ex&&html`<p style=${{fontSize:16,lineHeight:1.55,color:"#383330",background:"#f8f6f1",borderRadius:6,padding:"10px 12px",margin:0}}><b>Why: </b>${ex}</p>`}
+</div>
+<div style=${{display:"flex",gap:8}}>
+<button onClick=${()=>setIx(i=>Math.max(0,i-1))} disabled=${ix===0} class="secondary-btn" style=${{flex:1}}>← Back</button>
+${ix+1<set.length?html`<button onClick=${()=>setIx(i=>i+1)} style=${{...btn,flex:2,background:"#232020",color:"#ffffff"}}>Next →</button>`
+:html`<button onClick=${()=>setPh("quiz")} style=${{...btn,flex:2,background:"#16a34a",color:"#ffffff"}}>Quiz me on these ${set.length} →</button>`}
+</div>
+${ix+1<set.length&&html`<button onClick=${()=>setPh("quiz")} style=${{background:"none",color:"#625b54",textDecoration:"underline",fontSize:15,marginTop:12,width:"100%"}}>Skip to the quiz</button>`}
+</div>`}
+return html`<div class="fu">
+${onBack&&html`<button onClick=${onBack} class="secondary-btn" style=${{marginBottom:12}}>← Practice</button>`}
+<h2 class="m" style=${{fontSize:20,fontWeight:800,marginBottom:6}}>Learn & Quiz</h2>
+<p style=${{fontSize:16,color:"#625b54",marginBottom:16}}>New to a subject? Study ${SIZE} questions with their answers and explanations first. Then take a quiz on the same ${SIZE}. Questions you haven't tried come first.</p>
+${!initialPlayer&&html`<label class="m" style=${{fontSize:16,fontWeight:700,color:"#232020",display:"block",marginBottom:6}}>WHO ARE YOU?</label>
+<div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:6,marginBottom:18}}>${players.map(p=>html`<button key=${p} onClick=${()=>setPl(p)} style=${{padding:12,borderRadius:6,fontSize:16,fontWeight:pl===p?700:500,background:pl===p?"#232020":"#ffffff",border:"2px solid "+(pl===p?"#232020":"#e3ddd2"),color:pl===p?"#ffffff":"#1f1d1b"}}>${p}</button>`)}</div>`}
+<label class="m" style=${{fontSize:16,fontWeight:700,color:"#232020",display:"block",marginBottom:6}}>PICK A SUBJECT</label>
+<div style=${{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:8}}>
+${CATS.map(c=>{const pool=bank.filter(q=>q.cat===c);if(!pool.length)return null;const nNew=pool.filter(q=>!seen.has(q.id)).length;return html`<button key=${c} disabled=${!pl} onClick=${()=>begin(c)} style=${{padding:"14px 16px",borderRadius:6,fontSize:16,fontWeight:800,background:"#ffffff",border:"2px solid "+(pl?(CC[c]||"#cc0000"):"#e3ddd2"),color:pl?"#1f1d1b":"#9a938b",textAlign:"left"}}>${c}<div style=${{fontSize:14,fontWeight:700,color:"#625b54",marginTop:4}}>${pl?nNew+" you haven't tried":pool.length+" questions"}</div></button>`})}
+</div>
+${!pl&&html`<p style=${{fontSize:14,color:"#625b54",marginTop:8}}>Pick your name first.</p>`}
+</div>`;
+}
 function GraphBlitz({players,initialPlayer,addH}){
 const[pl,setPl]=useState(initialPlayer||"");const[grp,setGrp]=useState("all");
 const[ph,setPh]=useState("sel");const[set,setSet]=useState([]);const[ix,setIx]=useState(0);
