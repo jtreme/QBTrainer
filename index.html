@@ -124,7 +124,7 @@ button[aria-pressed="true"]:before{content:"\2713\00a0";font-weight:800}
 <script>
 /* Update check: if a newer version of this page is on the server, reload once to get it.
    Reads only this page's own file. No tracking. */
-window.APP_VERSION="v202612192248";
+window.APP_VERSION="v202612192256";
 (function(){try{fetch(location.pathname+"?nocache="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VERSION="([^"]+)"/);if(!m||m[1]===window.APP_VERSION)return;
 let tried=null;try{tried=sessionStorage.getItem("qbReloadTried")}catch(e){}
 if(tried===m[1])return;try{sessionStorage.setItem("qbReloadTried",m[1])}catch(e){}
@@ -5203,7 +5203,7 @@ ${tab==="flash"&&html`<${Flash} qs=${[...trainQs,...assessQs]} prog=${flash} set
 ${tab==="assess"&&html`<${Assess} qs=${assessQs} players=${activePlayers} addH=${addH} named=${named} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent}/>`}
 ${tab==="topics"&&html`<${TopicDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
 ${tab==="openstax"&&html`<${TopicDrill} key="openstax" startCat="OpenStax" trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
-${tab==="quickmath"&&html`<${QuickMath} players=${activePlayers} addH=${addH} initialPlayer=${activeStudent}/>`}
+${tab==="quickmath"&&html`<${QuickMath} players=${activePlayers} hist=${hist} addH=${addH} initialPlayer=${activeStudent}/>`}
 ${tab==="learn"&&html`<${LearnQuiz} allQs=${allQs} players=${activePlayers} hist=${hist} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} onBack=${()=>setTab("practice")}/>`}
 ${tab==="blitz"&&html`<${GraphBlitz} addH=${addH} players=${activePlayers} initialPlayer=${activeStudent}/>`}
 ${tab==="challenge"&&html`<${Challenges} players=${activePlayers} allQs=${allQs} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} isCoach=${coach}/>`}
@@ -5853,7 +5853,7 @@ const qmGen0=type=>{
 };
 const qmNum=s=>{const v=parseFloat(String(s||"").replace(/[−–—]/g,"-").replace(/[$,\s]/g,""));return isNaN(v)?null:v};
 const qmOk=(u,a)=>u!==null&&Math.abs(u-a)<=Math.max(0.01,Math.abs(a)*0.001);
-function QuickMath({players,addH,initialPlayer}){
+function QuickMath({players,addH,initialPlayer,hist=[]}){
 const[pl,setPl]=useState(initialPlayer||"");
 const[sel,setSel]=useState(()=>QM_TOPICS.map(t=>t.id));
 const[ph,setPh]=useState("sel");const[set,setSet]=useState([]);const[ix,setIx]=useState(0);
@@ -5862,6 +5862,7 @@ const[tm,setTm]=useState(0);const t0=useRef(0);const ROUND=10,LIMIT=45;
 const[bests,setBests]=useState({});const[newBest,setNewBest]=useState("");
 useEffect(()=>{const r=db.ref("qmBest");const h=s=>setBests(s.val()||{});r.on("value",h);return()=>r.off("value",h)},[]);
 const allTypes=sel.length===QM_TOPICS.length;
+const myTimes=hist.filter(h=>h&&h.player===pl&&h.mode==="quickmath"&&h.correct&&typeof h.secs==="number").map(h=>h.secs);const myAvg=myTimes.length?Math.round(myTimes.reduce((a,x)=>a+x,0)/myTimes.length*10)/10:null;
 // Save this player's best round (all problem types only, so rounds are comparable) and fastest single correct answer.
 useEffect(()=>{if(ph!=="done"||!pl||!log.length)return;const okT=log.filter(x=>x.ok),c=okT.length,avg=c?Math.round(okT.reduce((a,x)=>a+x.secs,0)/c*10)/10:null,fast=c?Math.min(...okT.map(x=>x.secs)):null;
 const prev=bests[fbKey(pl)]||{};const rec={...prev,name:pl};let msg=[];
@@ -5881,7 +5882,7 @@ useEffect(()=>{if(ph!=="play"||fb)return;if(tm<=0){check(true);return}const t=se
 const cur=set[ix];
 const check=(timeout)=>{if(fb||!cur)return;const res=cur.fields.map((f,i)=>qmOk(qmNum(vals[i]),f.ans));const ok=res.every(Boolean)&&!timeout;const secs=Math.round((Date.now()-t0.current)/100)/10;
 setFb({ok,res,secs,timeout:!!timeout});setLog(l=>[...l,{label:cur.label,ok,secs,pts:cur.pts}]);
-addH({player:pl,qid:"qm_"+cur.type,q:cur.q,cat:"Quantitative",topic:"Quick Math",pts:ok?cur.pts:0,correct:ok,mode:"quickmath"});};
+addH({player:pl,qid:"qm_"+cur.type,q:cur.q,cat:"Quantitative",topic:"Quick Math",pts:ok?cur.pts:0,correct:ok,mode:"quickmath",secs});};
 const next=()=>{if(ix+1>=set.length){setPh("done");return}const n=set[ix+1];setTm(LIMIT);t0.current=Date.now();setIx(ix+1);setVals(n.fields.map(()=>""));setFb(null)};
 const toggle=id=>setSel(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);
 const chip=(on,label,fn)=>html`<button onClick=${fn} style=${{padding:"10px 14px",borderRadius:6,fontSize:15,fontWeight:700,border:"2px solid "+(on?"#d97706":"#e3ddd2"),background:on?"#fef3c7":"#ffffff",color:on?"#1c1a18":"#4d4742"}}>${label}</button>`;
@@ -5893,6 +5894,7 @@ ${!initialPlayer&&html`<label class="m" style=${{fontSize:16,fontWeight:700,colo
 <label class="m" style=${{fontSize:16,fontWeight:700,color:"#d97706",display:"block",marginBottom:8}}>PROBLEM TYPES</label>
 <div style=${{display:"flex",flexWrap:"wrap",gap:8,marginBottom:18}}>${chip(sel.length===QM_TOPICS.length,"All types",()=>setSel(sel.length===QM_TOPICS.length?[]:QM_TOPICS.map(t=>t.id)))}${QM_TOPICS.map(t=>chip(sel.includes(t.id),t.label,()=>toggle(t.id)))}</div>
 <button onClick=${start} disabled=${!pl||!sel.length} className="primary-cta" style=${{width:"100%",padding:16,borderRadius:6,fontSize:18,fontWeight:800,background:pl&&sel.length?"#d97706":"#e3ddd2",color:pl&&sel.length?"#ffffff":"#625b54"}}>Start Quick Math</button>
+${pl&&html`<p style=${{fontSize:16,fontWeight:700,color:"#232020",marginTop:10,textAlign:"center"}}>${myAvg!=null?pl+"'s average time when right: "+myAvg+"s over "+myTimes.length+" problems":"Your average time when right will show here after your first correct answer."}</p>`}
 ${!allTypes&&html`<p style=${{fontSize:14,color:"#625b54",marginTop:8,textAlign:"center"}}>Pick All types for your round to count on the Best Rounds board.</p>`}
 ${boardView}
 </div>`;
