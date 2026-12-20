@@ -124,7 +124,7 @@ button[aria-pressed="true"]:before{content:"\2713\00a0";font-weight:800}
 <script>
 /* Update check: if a newer version of this page is on the server, reload once to get it.
    Reads only this page's own file. No tracking. */
-window.APP_VERSION="v202612172329";
+window.APP_VERSION="v202612192233";
 (function(){try{fetch(location.pathname+"?nocache="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VERSION="([^"]+)"/);if(!m||m[1]===window.APP_VERSION)return;
 let tried=null;try{tried=sessionStorage.getItem("qbReloadTried")}catch(e){}
 if(tried===m[1])return;try{sessionStorage.setItem("qbReloadTried",m[1])}catch(e){}
@@ -5201,7 +5201,7 @@ ${tab==="assess"&&html`<${Assess} qs=${assessQs} players=${activePlayers} addH=$
 ${tab==="topics"&&html`<${TopicDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
 ${tab==="openstax"&&html`<${TopicDrill} key="openstax" startCat="OpenStax" trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} historyReady=${histLoaded} onSelectPlayer=${setActiveStudent} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} recommendation=${recommendation} masteryChecks=${masteryChecks} masteryReviews=${masteryReviews} masteryReady=${masteryReady} isCoach=${coach} onSaveMasteryCheck=${saveMasteryCheck} onSaveMasteryReview=${saveMasteryReview} onTopicAttempt=${player=>player&&setTopicCompleted(p=>({...p,[player]:true}))}/>`}
 ${tab==="quickmath"&&html`<${QuickMath} players=${activePlayers} addH=${addH} initialPlayer=${activeStudent}/>`}
-${tab==="blitz"&&html`<${GraphBlitz} players=${activePlayers} initialPlayer=${activeStudent}/>`}
+${tab==="blitz"&&html`<${GraphBlitz} addH=${addH} players=${activePlayers} initialPlayer=${activeStudent}/>`}
 ${tab==="challenge"&&html`<${Challenges} players=${activePlayers} allQs=${allQs} addH=${addH} addFlash=${addFlash} addBug=${addBug} initialPlayer=${activeStudent} isCoach=${coach}/>`}
 ${tab==="missed"&&html`<${MissedDrill} trainQs=${trainQs} assessQs=${assessQs} players=${activePlayers} hist=${hist} addH=${addH} addFlash=${addFlash} addBug=${addBug} onBack=${()=>setTab("practice")} initialPlayer=${activeStudent} isCoach=${coach}/>`}
 ${tab==="facts"&&html`<${FactCards}/>`}
@@ -5946,7 +5946,7 @@ const BLITZ_GRAPHS=[
   ["CNX_Econ3e_C28_002.jpg","Monetary policy in the loanable funds market","macro"],
   ["CNX_Econ3e_C30_013.jpg","Crowding out (government borrowing raises interest rates)","macro"],
 ].map(([f,name,group])=>({img:"images/openstax/"+f,name,group,tip:BLITZ_TIPS[name]||""}));
-function GraphBlitz({players,initialPlayer}){
+function GraphBlitz({players,initialPlayer,addH}){
 const[pl,setPl]=useState(initialPlayer||"");const[grp,setGrp]=useState("all");
 const[ph,setPh]=useState("sel");const[set,setSet]=useState([]);const[ix,setIx]=useState(0);
 const[pick,setPick]=useState(null);const[score,setScore]=useState(0);const[streak,setStreak]=useState(0);const[bestStreak,setBestStreak]=useState(0);
@@ -5960,7 +5960,7 @@ setSet(order.map(g=>{const others=pool.filter(x=>x!==g).sort(()=>Math.random()-.
 lock.current=-1;clearTimeout(adv.current);setTm(SECS);setIx(0);setPick(null);setScore(0);setStreak(0);setBestStreak(0);setNewBest(false);setMisses([]);setPh("play")};
 useEffect(()=>{if(ph!=="play"||pick!==null||!SECS)return;if(tm<=0){answer("(time)");return}const t=setTimeout(()=>setTm(x=>x-1),1e3);return()=>clearTimeout(t)},[ph,pick,tm]);
 const cur=set[ix];
-const answer=name=>{if(pick!==null||!cur||lock.current===ix)return;lock.current=ix;setPick(name);if(name===cur.name){setScore(s=>s+1);setStreak(s=>{const n=s+1;setBestStreak(b=>Math.max(b,n));return n})}else{setStreak(0);setMisses(m=>[...m,{...cur,picked:name}])}
+const answer=name=>{if(pick!==null||!cur||lock.current===ix)return;lock.current=ix;setPick(name);if(addH&&pl)addH({player:pl,qid:"blitz_"+cur.img.split("/").pop().replace(/\.[a-z]+$/,""),q:"Graph Blitz: name this graph ("+cur.name+")",cat:cur.group==="macro"?"Macroeconomics":"Microeconomics",topic:"Graph Blitz",pts:name===cur.name?5:0,correct:name===cur.name,mode:"blitz",ans:name});if(name===cur.name){setScore(s=>s+1);setStreak(s=>{const n=s+1;setBestStreak(b=>Math.max(b,n));return n})}else{setStreak(0);setMisses(m=>[...m,{...cur,picked:name}])}
 clearTimeout(adv.current);adv.current=setTimeout(()=>{if(ix+1>=set.length)finish(name===cur.name);else{setTm(SECS);setIx(ix+1);setPick(null)}},900)};
 const finish=lastOk=>{setPh("done")};
 useEffect(()=>{if(ph!=="done"||!pl||!SECS)return;const prev=bests[fbKey(pl)];const ps=prev&&(prev.secs||5);if(!prev||score>prev.score||(score===prev.score&&(SECS<ps||(SECS===ps&&bestStreak>(prev.streak||0))))){setNewBest(true);db.ref("blitzBest/"+fbKey(pl)).set({name:pl,score,streak:bestStreak,of:set.length,secs:SECS,ts:Date.now()}).catch(e=>console.error(e))}},[ph]);
